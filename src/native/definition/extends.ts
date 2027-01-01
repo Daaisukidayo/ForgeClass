@@ -1,5 +1,4 @@
-import { Arg, NativeFunction } from "@tryforge/forgescript"
-import { BUILDER } from "../../functions/scope"
+import { ArgType, ErrorType, NativeFunction } from "@tryforge/forgescript"
 
 export default new NativeFunction({
     name: "$extends",
@@ -7,10 +6,19 @@ export default new NativeFunction({
     description: "Sets the parent class",
     unwrap: true,
     brackets: true,
-    args: [Arg.requiredString("parent", "The parent class name")],
+    args: [
+        {
+            name: "parent",
+            description: "The name of the parent class",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+    ],
     execute(ctx, [parent]) {
-        const def = ctx[BUILDER]
-        if (!def) return this.customError("$extends can only be used inside $class.")
+        const def = ctx.class
+        if (!def) return this.customError("$extends can only be used inside $class")
+        if (!parent.trim()) return this.error(ErrorType.MissingArg, this.data.name, "parent")
 
         const extended = def.extend(parent)
         if (!extended.ok) return this.customError(extended.reason)

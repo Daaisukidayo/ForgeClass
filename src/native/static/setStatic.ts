@@ -1,6 +1,5 @@
-import { Arg, NativeFunction } from "@tryforge/forgescript"
+import { ArgType, ErrorType, NativeFunction } from "@tryforge/forgescript"
 import { canReach, unreachable } from "../../functions/access"
-import { classNamed } from "../../functions/lookup"
 import { parseValue } from "../../functions/value"
 
 export default new NativeFunction({
@@ -10,20 +9,36 @@ export default new NativeFunction({
     unwrap: true,
     brackets: true,
     args: [
-        Arg.requiredString("class", "The class name"),
-        Arg.requiredString("field", "The static field name"),
-        Arg.requiredString("value", "The new value"),
+        {
+            name: "class",
+            description: "The name of the class",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "field",
+            description: "The name of the static field to set",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "value",
+            description: "The new value of the field",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
     ],
     execute(ctx, [name, field, value]) {
-        const def = classNamed(ctx.client.classes, name)
-        if (!def.ok) return this.customError(def.reason)
+        const def = ctx.client.classes.get(name)
+        if (!def) return this.error(ErrorType.UnknownXName, "class", name)
 
-        const member = ctx.client.classes.staticFieldOf(def.value, field)
-        if (!member) return this.customError(`${def.value.name} has no static field ${field}.`)
-        if (!canReach(ctx, member.owner, member.access)) {
-            return this.customError(unreachable(member.owner, field, member.access))
-        }
-        if (member.readonly) return this.customError(`${member.owner.name}.${field} is readonly.`)
+        const member = ctx.client.classes.staticFieldOf(def, field)
+        if (!member) return this.customError(`Class "${def.name}" has no static field "${field}"`)
+        if (!canReach(ctx, member)) return this.customError(unreachable(member, field))
+        if (member.readonly) return this.customError(`Static field "${member.owner.name}.${field}" is readonly`)
 
         member.owner.statics.set(field, parseValue(value))
         return this.success()

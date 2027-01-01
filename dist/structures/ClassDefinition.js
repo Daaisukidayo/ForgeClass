@@ -3,98 +3,130 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ClassDefinition = exports.isHidden = exports.CONSTRUCTOR = void 0;
 const Instance_1 = require("./Instance");
 const declaration_1 = require("../functions/declaration");
-const keys_1 = require("../functions/keys");
+const checkName_1 = require("../functions/checkName");
 const params_1 = require("../functions/params");
 const result_1 = require("../functions/result");
-/** The constructor's method name. */
+/**
+ * The method name of the constructor.
+ */
 exports.CONSTRUCTOR = "constructor";
-/** Whether it's a `#` name. */
+/**
+ * Checks if a name belongs to a hidden member.
+ * @param name The name to check.
+ */
 const isHidden = (name) => name.startsWith("#");
 exports.isHidden = isHidden;
-/** A declared class. It holds its own members only, the ClassManager finds inherited ones. */
+/**
+ * A declared class. Contains only its own members, while `ClassManager` finds the inherited ones.
+ */
 class ClassDefinition {
+    /** The name of this class. */
     name;
-    /** The class it extends. */
+    /** The name of the parent class, or null if there is none. */
     parent = null;
-    /** Instance fields, without `#` ones. */
+    /** The instance fields in the order they were declared, including hidden ones. */
+    allFields = new Map();
+    /** The instance fields, excluding hidden ones. */
     fields = new Map();
-    /** Instance methods and the constructor, without `#` ones. */
+    /** The instance methods and the constructor, excluding hidden ones. */
     methods = new Map();
-    /** `#` fields. */
+    /** The hidden fields. */
     hiddenFields = new Map();
-    /** `#` methods. */
+    /** The hidden methods. */
     hiddenMethods = new Map();
-    /** Static fields, `#` ones included. */
+    /** The static fields, including hidden ones. */
     staticFields = new Map();
-    /** Static methods, `#` ones included. */
+    /** The static methods, including hidden ones. */
     staticMethods = new Map();
-    /** Values of the static fields, each set on first use. */
+    /** The values of the static fields, each set on first use. */
     statics = new Map();
+    /**
+     * Creates a new class definition.
+     * @param name The name of the class. Surrounding spaces and line breaks are removed.
+     */
     constructor(name) {
-        this.name = name;
+        this.name = name.trim();
     }
-    /** `A.m`, or `A's constructor`, for messages. */
+    /**
+     * Describes a method or the constructor for error messages.
+     * @param method The name of the method.
+     */
     describeMethod(method) {
-        return method === exports.CONSTRUCTOR ? `${this.name}'s constructor` : `${this.name}.${method}`;
+        return method === exports.CONSTRUCTOR ? `the constructor of class "${this.name}"` : `method "${this.name}.${method}"`;
     }
-    /** Sets the parent. Fails when it has one already, or the name is empty or its own. */
+    /**
+     * Sets the parent class.
+     * @param parent The name of the parent class.
+     * @returns An error if the class already has a parent, or the name is empty or its own.
+     */
     extend(parent) {
+        const name = typeof parent === "string" ? parent.trim() : "";
         if (this.parent !== null)
-            return (0, result_1.fail)(`${this.name} already extends ${this.parent}.`);
-        if (!parent)
-            return (0, result_1.fail)(`${this.name} extends a class with no name.`);
-        if (parent === this.name)
-            return (0, result_1.fail)(`${this.name} can't extend itself.`);
-        this.parent = parent;
+            return (0, result_1.fail)(`Class "${this.name}" already extends class "${this.parent}"`);
+        if (!name)
+            return (0, result_1.fail)(`Class "${this.name}" is missing the name of its parent`);
+        if (name === this.name)
+            return (0, result_1.fail)(`Class "${this.name}" cannot extend itself`);
+        this.parent = name;
         return result_1.done;
     }
     /**
-     * Declares a field. Fails on a bad name or modifiers, or a field declared already.
-     * @param declaration The name, with its modifiers before it.
+     * Declares a field.
+     * @param declaration The name of the field with its modifiers before it.
+     * @param body The code of the field default.
+     * @returns An error if the declaration is invalid or the field is already declared.
      */
     addField(declaration, body) {
         const parsed = (0, declaration_1.parseDeclaration)(declaration, "field");
-        if (!parsed.ok)
-            return (0, result_1.fail)(`${this.name}: ${parsed.reason}`);
+        if (!parsed.ok) {
+            return (0, result_1.fail)(`Could not declare field "${declaration.trim()}" of class "${this.name}": ${parsed.reason}`);
+        }
         const { name, access, readonly } = parsed.value;
         if (!(0, exports.isHidden)(name)) {
             if (name === Instance_1.CLASS_KEY)
-                return (0, result_1.fail)(`"${Instance_1.CLASS_KEY}" holds the class name and can't be a field.`);
-            const checked = (0, keys_1.checkName)(name, "a field name");
+                return (0, result_1.fail)(`Cannot use "${Instance_1.CLASS_KEY}" as a field name because it holds the class name`);
+            const checked = (0, checkName_1.checkName)(name, "a field name");
             if (!checked.ok)
                 return checked;
         }
         const fields = parsed.value.static ? this.staticFields : (0, exports.isHidden)(name) ? this.hiddenFields : this.fields;
         if (fields.has(name))
-            return (0, result_1.fail)(`${this.name}.${name} is declared twice.`);
-        fields.set(name, { body, access, readonly });
+            return (0, result_1.fail)(`Cannot declare field "${this.name}.${name}" twice`);
+        const field = { body, access, readonly };
+        fields.set(name, field);
+        if (!parsed.value.static)
+            this.allFields.set(name, field);
         return result_1.done;
     }
     /**
-     * Declares a method or the constructor. Fails on a bad name, modifiers or params, or a method declared already.
-     * @param declaration The name, with its modifiers before it.
+     * Declares a method or the constructor.
+     * @param declaration The name of the method with its modifiers before it.
+     * @param params The params of the method, in order.
+     * @param body The code of the method.
+     * @returns An error if the declaration or a param is invalid, or the method is already declared.
      */
     addMethod(declaration, params, body) {
         const parsed = (0, declaration_1.parseDeclaration)(declaration, "method");
-        if (!parsed.ok)
-            return (0, result_1.fail)(`${this.name}: ${parsed.reason}`);
+        if (!parsed.ok) {
+            return (0, result_1.fail)(`Could not declare method "${declaration.trim()}" of class "${this.name}": ${parsed.reason}`);
+        }
         const { name, access } = parsed.value;
         const label = this.describeMethod(name);
         const methods = parsed.value.static ? this.staticMethods : (0, exports.isHidden)(name) ? this.hiddenMethods : this.methods;
         if (methods.has(name))
-            return (0, result_1.fail)(`${label} is declared twice.`);
+            return (0, result_1.fail)(`Cannot declare ${label} twice`);
         const read = (0, params_1.toParams)(params);
         if (!read.ok)
-            return (0, result_1.fail)(`${label}: ${read.reason}`);
+            return (0, result_1.fail)(`Could not declare ${label}: ${read.reason}`);
         const names = read.value.map((param) => param.name);
         for (const [i, param] of names.entries()) {
-            const checked = (0, keys_1.checkName)(param, "a parameter name");
+            const checked = (0, checkName_1.checkName)(param, "a param name");
             if (!checked.ok)
-                return (0, result_1.fail)(`${label}: ${checked.reason}`);
+                return (0, result_1.fail)(`Could not declare ${label}: ${checked.reason}`);
             if (param === "this")
-                return (0, result_1.fail)(`${label}: "this" is the instance and can't be a parameter.`);
+                return (0, result_1.fail)(`Could not declare ${label}: Cannot use "this" as a param name because it holds the instance`);
             if (names.indexOf(param) !== i)
-                return (0, result_1.fail)(`${label} has two parameters named "${param}".`);
+                return (0, result_1.fail)(`Could not declare ${label}: Param "${param}" is declared twice`);
         }
         methods.set(name, { params: read.value, body, access });
         return result_1.done;

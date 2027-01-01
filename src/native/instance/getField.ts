@@ -1,8 +1,8 @@
-import { Arg, ArgType, NativeFunction } from "@tryforge/forgescript"
-import { isHidden } from "../.."
-import { canReach, unreachable } from "../../functions/access"
-import { hiddenField, slotOf } from "../../functions/hidden"
+import { ArgType, NativeFunction } from "@tryforge/forgescript"
+import { reachField } from "../../functions/access"
 import { instanceIn } from "../../functions/lookup"
+import { valueAt } from "../../functions/nested"
+import { fieldValue } from "../../functions/run"
 import { toText } from "../../functions/value"
 
 export default new NativeFunction({
@@ -11,30 +11,39 @@ export default new NativeFunction({
     description: "Returns a field of an instance",
     unwrap: true,
     brackets: true,
-    args: [Arg.requiredString("variable", "The instance variable"), Arg.requiredString("field", "The field name")],
+    args: [
+        {
+            name: "variable",
+            description: "The variable holding the instance",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "field",
+            description: "The name of the field to return",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "keys",
+            description: "The keys to traverse inside the field",
+            rest: true,
+            type: ArgType.String,
+        },
+    ],
     output: ArgType.Unknown,
-    execute(ctx, [variable, field]) {
-        const classes = ctx.client.classes
-
+    async execute(ctx, [variable, name, keys]) {
         const found = instanceIn(ctx, variable)
         if (!found.ok) return this.customError(found.reason)
-        const { instance, def } = found.value
 
-        if (isHidden(field)) {
-            const owner = hiddenField(ctx, def, field)
-            if (!owner.ok) return this.customError(owner.reason)
+        const field = reachField(ctx, found.value.def, name)
+        if (!field.ok) return this.customError(field.reason)
 
-            return this.success(toText(classes.hiddenOf(instance).get(slotOf(owner.value, field))) ?? null)
-        }
+        const rt = await fieldValue(this, ctx, found.value, name, field.value.owner)
+        if (!rt.success) return rt
 
-        const member = classes.fieldOf(def, field)
-        if (!member) return this.customError(`${def.name} has no field ${field}.`)
-        if (!canReach(ctx, member.owner, member.access)) {
-            return this.customError(unreachable(member.owner, field, member.access))
-        }
-
-        // missing on instances made before the class got the field
-        const value = Object.hasOwn(instance, field) ? instance[field] : undefined
-        return this.success(toText(value) ?? null)
+        return this.success(toText(valueAt(rt.value, keys)) ?? null)
     },
 })

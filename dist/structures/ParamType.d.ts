@@ -1,4 +1,9 @@
 import { ArgType } from "@tryforge/forgescript";
-/** The types a param can have: ForgeScript's arg types without Enum, which has no values to pick from. */
-export declare const ParamType: Omit<typeof ArgType, "Enum">;
+/**
+ * The types supported by params: the arg types of ForgeScript and `Instance`.
+ */
+export declare const ParamType: typeof ArgType & {
+    /** An instance held by a variable of the caller. The method gets the same object, not a copy. */
+    Instance: "Instance";
+};
 //# sourceMappingURL=ParamType.d.ts.map

@@ -1,6 +1,5 @@
-import { Arg, IExtendedCompiledFunctionField, NativeFunction, Return } from "@tryforge/forgescript"
-import { ClassDefinition } from "../.."
-import { BUILDER } from "../../functions/scope"
+import { ArgType, ErrorType, IExtendedCompiledFunctionField, NativeFunction, Return } from "@tryforge/forgescript"
+import { ClassDefinition } from "../../structures"
 import { failureOf } from "../../functions/run"
 
 export default new NativeFunction({
@@ -9,29 +8,43 @@ export default new NativeFunction({
     description: "Declares a class",
     unwrap: false,
     brackets: true,
-    args: [Arg.requiredString("name", "The class name"), Arg.requiredString("body", "The class body")],
+    args: [
+        {
+            name: "name",
+            description: "The name of the class",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "body",
+            description: "The class body, with its fields, methods and constructor",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+    ],
     async execute(ctx) {
         const body = this.data.fields![1] as IExtendedCompiledFunctionField
 
         const { args, return: rt } = await this["resolveMultipleArgs"](ctx, 0)
         if (!this["isValidReturnType"](rt)) return rt
-        const [name] = args as [string]
+        const def = new ClassDefinition((args as [string])[0])
+        if (!def.name) return this.error(ErrorType.MissingArg, this.data.name, "name")
 
-        const outer = ctx[BUILDER]
-        if (outer) return this.customError(`${name} can't be declared inside the class ${outer.name}.`)
-        if (!name) return this.customError("A class needs a name.")
+        const outer = ctx.class
+        if (outer) return this.customError(`Cannot declare class "${def.name}" inside class "${outer.name}"`)
 
-        const def = new ClassDefinition(name)
         let ran: Return
 
-        ctx[BUILDER] = def
+        ctx.class = def
         try {
             ran = await this["resolveCode"](ctx, body)
         } finally {
-            ctx[BUILDER] = undefined
+            ctx.class = undefined
         }
 
-        const failure = failureOf(this, ran, `the body of class ${name}`, false)
+        const failure = failureOf(this, ran, `the body of class "${def.name}"`, false)
         if (failure) return failure
 
         const defined = ctx.client.classes.define(def)

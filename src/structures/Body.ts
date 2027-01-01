@@ -2,32 +2,54 @@ import { Compiler, IExtendedCompiledFunctionField } from "@tryforge/forgescript"
 import { parseValue, stringify } from "../functions/value"
 import type { FieldDefault } from "../types"
 
-/** Compiled ForgeScript code. */
+/**
+ * The compiled code of a method, field default or param default.
+ */
 export type Code = Pick<IExtendedCompiledFunctionField, "resolve" | "functions">
 
-/** The code of a field default or method, compiled on first use. */
+/**
+ * The code of a method, field default or param default, compiled on first use.
+ */
 export class Body {
     private compiled?: Code
 
-    /** @param source Compiled code, text from a class file, or what compiles it. */
-    public constructor(private readonly source: Code | string | (() => Code)) {}
+    /**
+     * Creates a new body.
+     * @param source The compiled code, the text to compile or a function that compiles it.
+     * @param path The path of the class file for compile errors.
+     */
+    public constructor(
+        private readonly source: Code | string | (() => Code),
+        private readonly path?: string
+    ) {}
 
-    /** A field default from a class file. Its strings are code wherever they are, the rest is kept as it is. */
-    public static of(value: FieldDefault) {
-        return new Body(typeof value === "string" ? value : () => compileValue(value))
+    /**
+     * Creates the body of a default from a class file. Every string in it is code. Other values are kept as is.
+     * @param value The default to create the body from.
+     * @param path The path of the class file for compile errors.
+     */
+    public static of(value: FieldDefault, path?: string) {
+        return new Body(typeof value === "string" ? value : () => compileValue(value, path), path)
     }
 
-    /** The compiled code. Throws when the text doesn't compile. */
+    /**
+     * Returns the compiled code. Throws if the text cannot be compiled.
+     */
     public get code(): Code {
         if (typeof this.source === "object") return this.source
-        return (this.compiled ??= typeof this.source === "string" ? Compiler.compile(this.source) : this.source())
+
+        return (this.compiled ??=
+            typeof this.source === "string" ? Compiler.compile(this.source, this.path) : this.source())
     }
 }
 
-/** One piece of code for every string in the value. It gives the value as JSON, each string replaced by its output. */
-function compileValue(value: FieldDefault): Code {
+/**
+ * Compiles every string in a value into a single code that outputs the value as JSON.
+ * Each string is replaced by its own output.
+ */
+function compileValue(value: FieldDefault, path?: string): Code {
     const parts: Code[] = []
-    const build = planOf(value, parts)
+    const build = planOf(value, parts, path)
 
     return {
         functions: parts.flatMap((part) => part.functions),
@@ -46,20 +68,22 @@ function compileValue(value: FieldDefault): Code {
     }
 }
 
-/** What builds the value from the outputs of its strings, each compiled into `parts`. */
-function planOf(value: FieldDefault, parts: Code[]): (outputs: string[]) => unknown {
+/**
+ * Compiles the strings of a value into `parts` and returns a function that rebuilds the value from their outputs.
+ */
+function planOf(value: FieldDefault, parts: Code[], path?: string): (outputs: string[]) => unknown {
     if (typeof value === "string") {
-        const at = parts.push(Compiler.compile(value)) - 1
+        const at = parts.push(Compiler.compile(value, path)) - 1
         return (outputs) => parseValue(outputs[at])
     }
 
     if (Array.isArray(value)) {
-        const items = value.map((item) => planOf(item, parts))
+        const items = value.map((item) => planOf(item, parts, path))
         return (outputs) => items.map((item) => item(outputs))
     }
 
     if (value !== null && typeof value === "object") {
-        const entries = Object.entries(value).map(([key, item]) => [key, planOf(item, parts)] as const)
+        const entries = Object.entries(value).map(([key, item]) => [key, planOf(item, parts, path)] as const)
         return (outputs) => Object.fromEntries(entries.map(([key, item]) => [key, item(outputs)]))
     }
 

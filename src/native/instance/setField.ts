@@ -1,8 +1,10 @@
-import { Arg, NativeFunction } from "@tryforge/forgescript"
-import { CLASS_KEY, isHidden } from "../.."
-import { canReach, canWrite, unreachable } from "../../functions/access"
-import { hiddenField, slotOf } from "../../functions/hidden"
+import { ArgType, NativeFunction } from "@tryforge/forgescript"
+import { CLASS_KEY, isHidden } from "../../structures"
+import { canWrite, reachField } from "../../functions/access"
+import { slotOf } from "../../functions/hidden"
 import { instanceIn } from "../../functions/lookup"
+import { setAt } from "../../functions/nested"
+import { fieldValue, holderOf } from "../../functions/run"
 import { parseValue } from "../../functions/value"
 
 export default new NativeFunction({
@@ -12,40 +14,56 @@ export default new NativeFunction({
     unwrap: true,
     brackets: true,
     args: [
-        Arg.requiredString("variable", "The instance variable"),
-        Arg.requiredString("field", "The field name"),
-        Arg.requiredString("value", "The new value"),
+        {
+            name: "variable",
+            description: "The variable holding the instance",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "field",
+            description: "The name of the field to set",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "keys;value",
+            description: "The keys to traverse inside the field, with the new value at the end",
+            rest: true,
+            required: true,
+            type: ArgType.String,
+        },
     ],
-    execute(ctx, [variable, field, value]) {
-        const classes = ctx.client.classes
-
+    async execute(ctx, [variable, name, args]) {
         const found = instanceIn(ctx, variable)
         if (!found.ok) return this.customError(found.reason)
         const { instance, def } = found.value
 
-        if (isHidden(field)) {
-            const owner = hiddenField(ctx, def, field)
-            if (!owner.ok) return this.customError(owner.reason)
+        if (name === CLASS_KEY)
+            return this.customError(`Cannot change field "${CLASS_KEY}" because it holds the class name`)
 
-            if (owner.value.hiddenFields.get(field)?.readonly && !canWrite(ctx, instance)) {
-                return this.customError(`${owner.value.name}.${field} is readonly.`)
-            }
+        const field = reachField(ctx, def, name)
+        if (!field.ok) return this.customError(field.reason)
+        const { owner, readonly } = field.value
 
-            classes.hiddenOf(instance).set(slotOf(owner.value, field), parseValue(value))
-            return this.success()
+        if (readonly && !canWrite(ctx, instance)) return this.customError(`Field "${owner.name}.${name}" is readonly`)
+
+        const value = parseValue(args.at(-1)!)
+        const keys = args.slice(0, -1)
+
+        if (keys.length) {
+            const rt = await fieldValue(this, ctx, found.value, name, owner)
+            if (!rt.success) return rt
+
+            const set = setAt(rt.value, keys, value, `${owner.name}.${name}`)
+            return set.ok ? this.success() : this.customError(set.reason)
         }
 
-        if (field === CLASS_KEY) return this.customError(`"${CLASS_KEY}" holds the class name and can't be changed.`)
+        if (isHidden(name)) ctx.client.classes.hiddenOf(instance).set(slotOf(owner, name), value)
+        else holderOf(instance, name)[name] = value
 
-        const member = classes.fieldOf(def, field)
-        if (!member) return this.customError(`${def.name} has no field ${field}.`)
-        if (!canReach(ctx, member.owner, member.access)) {
-            return this.customError(unreachable(member.owner, field, member.access))
-        }
-        if (member.readonly && !canWrite(ctx, instance))
-            return this.customError(`${member.owner.name}.${field} is readonly.`)
-
-        instance[field] = parseValue(value)
         return this.success()
     },
 })

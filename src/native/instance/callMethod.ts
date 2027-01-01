@@ -1,7 +1,6 @@
-import { Arg, ArgType, NativeFunction } from "@tryforge/forgescript"
-import { CONSTRUCTOR, isHidden } from "../.."
+import { ArgType, NativeFunction } from "@tryforge/forgescript"
+import { CONSTRUCTOR, isHidden } from "../../structures"
 import { canReach, unreachable } from "../../functions/access"
-import { optionalRest } from "../../functions/args"
 import { hiddenMethod } from "../../functions/hidden"
 import { instanceIn } from "../../functions/lookup"
 import { runMethod } from "../../functions/run"
@@ -13,9 +12,26 @@ export default new NativeFunction({
     unwrap: true,
     brackets: true,
     args: [
-        Arg.requiredString("variable", "The instance variable"),
-        Arg.requiredString("method", "The method name"),
-        optionalRest("args", "The method args"),
+        {
+            name: "variable",
+            description: "The variable holding the instance",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "method",
+            description: "The name of the method to call",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "args",
+            description: "The args to call the method with",
+            rest: true,
+            type: ArgType.String,
+        },
     ],
     output: ArgType.Unknown,
     async execute(ctx, [variable, name, args]) {
@@ -26,7 +42,9 @@ export default new NativeFunction({
         const { instance, def } = found.value
 
         if (name === CONSTRUCTOR) {
-            return this.customError("The constructor runs from $new, or from a child's constructor through $super.")
+            return this.customError(
+                "The constructor can only be called with $new, or with $super in the constructor of a child class"
+            )
         }
 
         let method
@@ -41,13 +59,11 @@ export default new NativeFunction({
             if (!method) {
                 return this.customError(
                     classes.staticMethodOf(def, name)
-                        ? `${def.name}.${name} is static, call it with $callStatic.`
-                        : `${def.name} has no method ${name}.`
+                        ? `Method "${def.name}.${name}" is static and must be called with $callStatic`
+                        : `Class "${def.name}" has no method "${name}"`
                 )
             }
-            if (!canReach(ctx, method.owner, method.access)) {
-                return this.customError(unreachable(method.owner, name, method.access))
-            }
+            if (!canReach(ctx, method)) return this.customError(unreachable(method, name))
         }
 
         const rt = await runMethod(this, ctx, instance, method, args)

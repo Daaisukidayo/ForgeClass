@@ -1,1 +1,1 @@
-{"version":3,"file":"callStatic.d.ts","sourceRoot":"","sources":["../../../src/native/static/callStatic.ts"],"names":[],"mappings":"AAAA,OAAO,EAAO,OAAO,EAAE,cAAc,EAAE,MAAM,uBAAuB,CAAA;;;;;;;;;;;;;;AAMpE,wBAmCE"}
+{"version":3,"file":"callStatic.d.ts","sourceRoot":"","sources":["../../../src/native/static/callStatic.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,OAAO,EAAa,cAAc,EAAE,MAAM,uBAAuB,CAAA;;;;;;;;;;;;;;;;;;;AAK1E,wBAwDE"}

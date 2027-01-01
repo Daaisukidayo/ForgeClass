@@ -1,19 +1,34 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.CHECK_FAILED = exports.CHECK_OK = exports.FAIL = exports.PASS = exports.grey = exports.yellow = exports.red = exports.green = void 0;
+exports.chosen = chosen;
 exports.runSmoke = runSmoke;
 const forgescript_1 = require("@tryforge/forgescript");
-const DEADLINE = 60_000;
-/** Colors terminal text, unless NO_COLOR is set. */
+/**
+ * Creates a function that colors terminal text unless `NO_COLOR` is set.
+ * @param codes The ANSI codes of the style.
+ */
 const paint = (codes) => (text) => (process.env.NO_COLOR ? text : `\u001b[${codes}m${text}\u001b[0m`);
-const green = paint("32");
-const red = paint("31");
-const cyan = paint("36");
-const grey = paint("90");
-/** A check that the output is exactly the text. */
+exports.green = paint("32");
+exports.red = paint("31");
+exports.yellow = paint("33");
+exports.grey = paint("90");
+exports.PASS = "SMOKE:PASS";
+exports.FAIL = "SMOKE:FAIL";
+/**
+ * The marks that start the line of a case, read back by the runner.
+ */
+exports.CHECK_OK = "✓";
+exports.CHECK_FAILED = "✗";
+/**
+ * Creates a check that compares the output with the expected text.
+ */
 function says(expected) {
     return ({ text }) => text === expected ? null : `gave ${JSON.stringify(text)}, expected ${JSON.stringify(expected)}`;
 }
-/** Every live check, for this bot. */
+/**
+ * Returns all live checks.
+ */
 function cases(bot) {
     return [
         {
@@ -77,7 +92,7 @@ function cases(bot) {
             name: "refuses a # field outside its class",
             code: "$new[p;Profile]$getField[p;#owner]",
             failing: true,
-            check: ({ errors }) => /#owner can only be used inside the methods of its class/.test(errors[0] ?? "")
+            check: ({ errors }) => /Member "#owner" can only be used inside the methods of its class/.test(errors[0] ?? "")
                 ? null
                 : `failed with ${JSON.stringify(errors)}`,
         },
@@ -99,14 +114,18 @@ function cases(bot) {
             name: "stops a $break from leaving a method",
             code: "$class[Shop;$method[buy;$break]]$new[s;Shop]$loop[2;$callMethod[s;buy]]",
             failing: true,
-            check: ({ errors }) => /\$break is not inside a loop in Shop\.buy/.test(errors[0] ?? "")
+            check: ({ errors }) => /Cannot use \$break outside of a loop in method "Shop\.buy"/.test(errors[0] ?? "")
                 ? null
                 : `failed with ${JSON.stringify(errors)}`,
         },
     ];
 }
-/** The cases SMOKE_ONLY names, or all of them. Exits on an unknown one. */
-function chosen(all) {
+/**
+ * Returns the cases listed in `SMOKE_ONLY` or all of them. Exits if a listed case is unknown.
+ * @param bot The account of the bot. The runner omits it because it only counts the cases.
+ */
+function chosen(bot = { id: "", name: "" }) {
+    const all = cases(bot);
     const only = process.env.SMOKE_ONLY?.split(",")
         .map((id) => id.trim())
         .filter(Boolean);
@@ -114,13 +133,15 @@ function chosen(all) {
         return all;
     const unknown = only.filter((id) => !all.some((test) => test.id === id));
     if (unknown.length) {
-        console.error(red(`No case called "${unknown.join(", ")}". Pick from: ${all.map((test) => test.id).join(", ")}`));
+        console.error((0, exports.red)(`No case called "${unknown.join(", ")}". Pick from: ${all.map((test) => test.id).join(", ")}`));
         process.exit(1);
     }
     return all.filter((test) => only.includes(test.id));
 }
-/** Runs code as the bot in the channel, without sending anything. */
-async function execute(client, place, code) {
+/**
+ * Runs code as the bot without sending anything to Discord.
+ */
+async function execute(client, code) {
     const errors = [];
     const error = forgescript_1.Logger.error;
     forgescript_1.Logger.error = (...parts) => void errors.push(parts.map(String).join(" "));
@@ -130,7 +151,7 @@ async function execute(client, place, code) {
             data: forgescript_1.Compiler.compile(code),
             command: null,
             environment: {},
-            obj: place,
+            obj: { author: client.user },
             doNotSend: true,
             redirectErrorsToConsole: true,
         });
@@ -141,43 +162,29 @@ async function execute(client, place, code) {
         forgescript_1.Logger.error = error;
     }
 }
-/** Runs the live checks, prints a report and exits, with 1 when one failed or time ran out. */
+/**
+ * Runs the live checks, prints a line for each case and exits. The exit code is 1 if a check failed.
+ * @param client The client to run the checks with.
+ */
 async function runSmoke(client) {
-    const deadline = setTimeout(() => {
-        console.error(red("ForgeClass live check: ran out of time"));
-        process.exit(1);
-    }, DEADLINE);
-    const id = process.env.SMOKE_CHANNEL;
-    const channel = id ? await client.channels.fetch(id).catch(() => null) : null;
-    if (!channel?.isTextBased() || channel.isDMBased()) {
-        console.error(red("ForgeClass live check: set SMOKE_CHANNEL to a text channel of a guild the bot is in"));
-        process.exit(1);
-    }
-    const member = await channel.guild.members.fetchMe().catch(() => null);
-    const place = { author: client.user, member, guild: channel.guild, channel };
-    const all = cases({ id: client.user.id, name: client.user.username });
-    const tests = chosen(all);
-    console.log(cyan("ForgeClass live check") + grey(`, ${tests.length} of ${all.length} cases`));
-    const failed = [];
-    for (const test of tests) {
+    let passed = true;
+    for (const test of chosen({ id: client.user.id, name: client.user.username })) {
         let problem;
         try {
-            const result = await execute(client, place, test.code);
+            const result = await execute(client, test.code);
             problem = !test.failing && result.errors.length ? `failed: ${result.errors[0]}` : test.check(result);
         }
         catch (err) {
             problem = err instanceof Error ? err.message : String(err);
         }
         if (problem)
-            failed.push(test.id);
-        console.log(`${problem ? red("FAIL") : green("ok  ")} ${test.name}${problem ? `\n     ${grey(problem)}` : ""}`);
+            passed = false;
+        // The runner reads one line per case
+        const reason = problem ? `: ${problem.replace(/\s+/g, " ")}` : "";
+        console.log(`${problem ? (0, exports.red)(exports.CHECK_FAILED) : (0, exports.green)(exports.CHECK_OK)} ${test.id.padEnd(16)} ${test.name}${reason}`);
     }
-    const passed = tests.length - failed.length;
-    console.log("\n" + (failed.length ? red : green)(`${passed}/${tests.length} passed`));
-    if (failed.length)
-        console.log(grey(`run them again with SMOKE_ONLY=${failed.join(",")}`));
-    clearTimeout(deadline);
     await client.destroy();
-    process.exit(failed.length ? 1 : 0);
+    // Exiting before the write finishes could cut off the output
+    process.stdout.write(`${passed ? (0, exports.green)(exports.PASS) : (0, exports.red)(exports.FAIL)}\n`, () => process.exit(passed ? 0 : 1));
 }
 //# sourceMappingURL=smoke.js.map

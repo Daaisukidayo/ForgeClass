@@ -1,9 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const forgescript_1 = require("@tryforge/forgescript");
+const structures_1 = require("../../structures");
 const access_1 = require("../../functions/access");
-const args_1 = require("../../functions/args");
-const lookup_1 = require("../../functions/lookup");
 const run_1 = require("../../functions/run");
 exports.default = new forgescript_1.NativeFunction({
     name: "$callStatic",
@@ -12,25 +11,44 @@ exports.default = new forgescript_1.NativeFunction({
     unwrap: true,
     brackets: true,
     args: [
-        forgescript_1.Arg.requiredString("class", "The class name"),
-        forgescript_1.Arg.requiredString("method", "The static method name"),
-        (0, args_1.optionalRest)("args", "The method args"),
+        {
+            name: "class",
+            description: "The name of the class",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "method",
+            description: "The name of the static method to call",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "args",
+            description: "The args to call the method with",
+            rest: true,
+            type: forgescript_1.ArgType.String,
+        },
     ],
     output: forgescript_1.ArgType.Unknown,
     async execute(ctx, [name, method, args]) {
         const classes = ctx.client.classes;
-        const def = (0, lookup_1.classNamed)(classes, name);
-        if (!def.ok)
-            return this.customError(def.reason);
-        const member = classes.staticMethodOf(def.value, method);
+        const def = classes.get(name);
+        if (!def)
+            return this.error(forgescript_1.ErrorType.UnknownXName, "class", name);
+        if (method === structures_1.CONSTRUCTOR) {
+            return this.customError("The constructor can only be called with $new, or with $super in the constructor of a child class");
+        }
+        const member = classes.staticMethodOf(def, method);
         if (!member) {
-            return this.customError(classes.findMethod(def.value, method)
-                ? `${def.value.name}.${method} isn't static, call it on an instance with $callMethod.`
-                : `${def.value.name} has no static method ${method}.`);
+            return this.customError(classes.findMethod(def, method)
+                ? `Method "${def.name}.${method}" is not static and must be called on an instance with $callMethod`
+                : `Class "${def.name}" has no static method "${method}"`);
         }
-        if (!(0, access_1.canReach)(ctx, member.owner, member.access)) {
-            return this.customError((0, access_1.unreachable)(member.owner, method, member.access));
-        }
+        if (!(0, access_1.canReach)(ctx, member))
+            return this.customError((0, access_1.unreachable)(member, method));
         const rt = await (0, run_1.runMethod)(this, ctx, null, member, args);
         if (!rt.success)
             return rt;

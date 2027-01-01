@@ -1,131 +1,189 @@
 import type { ArgType } from "@tryforge/forgescript"
 import { Body } from "./Body"
 import { CLASS_KEY } from "./Instance"
+import type { ParamType } from "./ParamType"
 import { Access, parseDeclaration } from "../functions/declaration"
-import { checkName } from "../functions/keys"
-import { toParams } from "../functions/params"
+import { checkName } from "../functions/checkName"
+import { ParamInput, toParams } from "../functions/params"
 import { done, fail, Result } from "../functions/result"
-import { IParamData } from "../types"
+import type { EnumValue } from "../types"
 
-/** The constructor's method name. */
+/**
+ * The method name of the constructor.
+ */
 export const CONSTRUCTOR = "constructor"
 
-/** A param with its defaults filled in. */
+/**
+ * A declared param of a method.
+ */
 export interface IParam {
     name: string
-    type: ArgType
+    type: ArgType | typeof ParamType.Instance
     required: boolean
     rest: boolean
+    /** The values of an `Enum` param by the text that selects them. */
+    enum?: Map<string, EnumValue>
+    default?: Body
 }
 
-/** A declared field. */
+/**
+ * A declared field of a class.
+ */
 export interface IField {
-    /** Its default, as code. */
+    /** The code of the field default. */
     body: Body
     access: Access
     readonly: boolean
 }
 
-/** A declared method. */
+/**
+ * A declared method of a class.
+ */
 export interface IMethod {
     params: IParam[]
     body: Body
     access: Access
 }
 
-/** Whether it's a `#` name. */
+/**
+ * Checks if a name belongs to a hidden member.
+ * @param name The name to check.
+ */
 export const isHidden = (name: string) => name.startsWith("#")
 
-/** A declared class. It holds its own members only, the ClassManager finds inherited ones. */
+/**
+ * A declared class. Contains only its own members, while `ClassManager` finds the inherited ones.
+ */
 export class ClassDefinition {
-    /** The class it extends. */
+    /** The name of this class. */
+    public readonly name: string
+
+    /** The name of the parent class, or null if there is none. */
     public parent: string | null = null
 
-    /** Instance fields, without `#` ones. */
+    /** The instance fields in the order they were declared, including hidden ones. */
+    public readonly allFields = new Map<string, IField>()
+
+    /** The instance fields, excluding hidden ones. */
     public readonly fields = new Map<string, IField>()
 
-    /** Instance methods and the constructor, without `#` ones. */
+    /** The instance methods and the constructor, excluding hidden ones. */
     public readonly methods = new Map<string, IMethod>()
 
-    /** `#` fields. */
+    /** The hidden fields. */
     public readonly hiddenFields = new Map<string, IField>()
 
-    /** `#` methods. */
+    /** The hidden methods. */
     public readonly hiddenMethods = new Map<string, IMethod>()
 
-    /** Static fields, `#` ones included. */
+    /** The static fields, including hidden ones. */
     public readonly staticFields = new Map<string, IField>()
 
-    /** Static methods, `#` ones included. */
+    /** The static methods, including hidden ones. */
     public readonly staticMethods = new Map<string, IMethod>()
 
-    /** Values of the static fields, each set on first use. */
+    /** The values of the static fields, each set on first use. */
     public readonly statics = new Map<string, unknown>()
 
-    public constructor(public readonly name: string) {}
-
-    /** `A.m`, or `A's constructor`, for messages. */
-    public describeMethod(method: string) {
-        return method === CONSTRUCTOR ? `${this.name}'s constructor` : `${this.name}.${method}`
+    /**
+     * Creates a new class definition.
+     * @param name The name of the class. Surrounding spaces and line breaks are removed.
+     */
+    public constructor(name: string) {
+        this.name = name.trim()
     }
 
-    /** Sets the parent. Fails when it has one already, or the name is empty or its own. */
-    public extend(parent: string): Result<void> {
-        if (this.parent !== null) return fail(`${this.name} already extends ${this.parent}.`)
-        if (!parent) return fail(`${this.name} extends a class with no name.`)
-        if (parent === this.name) return fail(`${this.name} can't extend itself.`)
+    /**
+     * Describes a method or the constructor for error messages.
+     * @param method The name of the method.
+     */
+    public describeMethod(method: string) {
+        return method === CONSTRUCTOR ? `the constructor of class "${this.name}"` : `method "${this.name}.${method}"`
+    }
 
-        this.parent = parent
+    /**
+     * Sets the parent class.
+     * @param parent The name of the parent class.
+     * @returns An error if the class already has a parent, or the name is empty or its own.
+     */
+    public extend(parent: string): Result<void> {
+        const name = typeof parent === "string" ? parent.trim() : ""
+
+        if (this.parent !== null) return fail(`Class "${this.name}" already extends class "${this.parent}"`)
+        if (!name) return fail(`Class "${this.name}" is missing the name of its parent`)
+        if (name === this.name) return fail(`Class "${this.name}" cannot extend itself`)
+
+        this.parent = name
         return done
     }
 
     /**
-     * Declares a field. Fails on a bad name or modifiers, or a field declared already.
-     * @param declaration The name, with its modifiers before it.
+     * Declares a field.
+     * @param declaration The name of the field with its modifiers before it.
+     * @param body The code of the field default.
+     * @returns An error if the declaration is invalid or the field is already declared.
      */
     public addField(declaration: string, body: Body): Result<void> {
         const parsed = parseDeclaration(declaration, "field")
-        if (!parsed.ok) return fail(`${this.name}: ${parsed.reason}`)
+        if (!parsed.ok) {
+            return fail(`Could not declare field "${declaration.trim()}" of class "${this.name}": ${parsed.reason}`)
+        }
+
         const { name, access, readonly } = parsed.value
 
         if (!isHidden(name)) {
-            if (name === CLASS_KEY) return fail(`"${CLASS_KEY}" holds the class name and can't be a field.`)
+            if (name === CLASS_KEY)
+                return fail(`Cannot use "${CLASS_KEY}" as a field name because it holds the class name`)
 
             const checked = checkName(name, "a field name")
             if (!checked.ok) return checked
         }
 
         const fields = parsed.value.static ? this.staticFields : isHidden(name) ? this.hiddenFields : this.fields
-        if (fields.has(name)) return fail(`${this.name}.${name} is declared twice.`)
+        if (fields.has(name)) return fail(`Cannot declare field "${this.name}.${name}" twice`)
 
-        fields.set(name, { body, access, readonly })
+        const field = { body, access, readonly }
+
+        fields.set(name, field)
+        if (!parsed.value.static) this.allFields.set(name, field)
+
         return done
     }
 
     /**
-     * Declares a method or the constructor. Fails on a bad name, modifiers or params, or a method declared already.
-     * @param declaration The name, with its modifiers before it.
+     * Declares a method or the constructor.
+     * @param declaration The name of the method with its modifiers before it.
+     * @param params The params of the method, in order.
+     * @param body The code of the method.
+     * @returns An error if the declaration or a param is invalid, or the method is already declared.
      */
-    public addMethod(declaration: string, params: Array<string | IParamData>, body: Body): Result<void> {
+    public addMethod(declaration: string, params: ParamInput[], body: Body): Result<void> {
         const parsed = parseDeclaration(declaration, "method")
-        if (!parsed.ok) return fail(`${this.name}: ${parsed.reason}`)
+        if (!parsed.ok) {
+            return fail(`Could not declare method "${declaration.trim()}" of class "${this.name}": ${parsed.reason}`)
+        }
+
         const { name, access } = parsed.value
 
         const label = this.describeMethod(name)
         const methods = parsed.value.static ? this.staticMethods : isHidden(name) ? this.hiddenMethods : this.methods
-        if (methods.has(name)) return fail(`${label} is declared twice.`)
+        if (methods.has(name)) return fail(`Cannot declare ${label} twice`)
 
         const read = toParams(params)
-        if (!read.ok) return fail(`${label}: ${read.reason}`)
+        if (!read.ok) return fail(`Could not declare ${label}: ${read.reason}`)
 
         const names = read.value.map((param) => param.name)
 
         for (const [i, param] of names.entries()) {
-            const checked = checkName(param, "a parameter name")
-            if (!checked.ok) return fail(`${label}: ${checked.reason}`)
+            const checked = checkName(param, "a param name")
+            if (!checked.ok) return fail(`Could not declare ${label}: ${checked.reason}`)
 
-            if (param === "this") return fail(`${label}: "this" is the instance and can't be a parameter.`)
-            if (names.indexOf(param) !== i) return fail(`${label} has two parameters named "${param}".`)
+            if (param === "this")
+                return fail(
+                    `Could not declare ${label}: Cannot use "this" as a param name because it holds the instance`
+                )
+            if (names.indexOf(param) !== i)
+                return fail(`Could not declare ${label}: Param "${param}" is declared twice`)
         }
 
         methods.set(name, { params: read.value, body, access })

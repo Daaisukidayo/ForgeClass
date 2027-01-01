@@ -1,13 +1,26 @@
 import { Result } from "./result";
-/** Where a member can be reached from. */
+/**
+ * The access level of a member.
+ */
 export type Access = "public" | "protected" | "private";
-/** A member name with its modifiers. */
+/**
+ * The name of a member with its modifiers.
+ */
 export interface IDeclaration {
     name: string;
     access: Access;
     static: boolean;
     readonly: boolean;
 }
-/** Splits `private readonly hp` into the name and its modifiers. Fails on unknown, repeated or clashing ones. */
+/**
+ * The access modifiers, from the least to the most restrictive.
+ */
+export declare const ACCESS: readonly string[];
+/**
+ * Parses a member declaration such as `private readonly hp`.
+ * @param text The modifiers followed by the name.
+ * @param kind The kind of member being declared.
+ * @returns The name with its modifiers or an error for an invalid name or an unknown, repeated or conflicting modifier.
+ */
 export declare function parseDeclaration(text: string, kind: "field" | "method"): Result<IDeclaration>;
 //# sourceMappingURL=declaration.d.ts.map

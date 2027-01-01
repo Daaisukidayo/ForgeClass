@@ -3,30 +3,48 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.Body = void 0;
 const forgescript_1 = require("@tryforge/forgescript");
 const value_1 = require("../functions/value");
-/** The code of a field default or method, compiled on first use. */
+/**
+ * The code of a method, field default or param default, compiled on first use.
+ */
 class Body {
     source;
+    path;
     compiled;
-    /** @param source Compiled code, text from a class file, or what compiles it. */
-    constructor(source) {
+    /**
+     * Creates a new body.
+     * @param source The compiled code, the text to compile or a function that compiles it.
+     * @param path The path of the class file for compile errors.
+     */
+    constructor(source, path) {
         this.source = source;
+        this.path = path;
     }
-    /** A field default from a class file. Its strings are code wherever they are, the rest is kept as it is. */
-    static of(value) {
-        return new Body(typeof value === "string" ? value : () => compileValue(value));
+    /**
+     * Creates the body of a default from a class file. Every string in it is code. Other values are kept as is.
+     * @param value The default to create the body from.
+     * @param path The path of the class file for compile errors.
+     */
+    static of(value, path) {
+        return new Body(typeof value === "string" ? value : () => compileValue(value, path), path);
     }
-    /** The compiled code. Throws when the text doesn't compile. */
+    /**
+     * Returns the compiled code. Throws if the text cannot be compiled.
+     */
     get code() {
         if (typeof this.source === "object")
             return this.source;
-        return (this.compiled ??= typeof this.source === "string" ? forgescript_1.Compiler.compile(this.source) : this.source());
+        return (this.compiled ??=
+            typeof this.source === "string" ? forgescript_1.Compiler.compile(this.source, this.path) : this.source());
     }
 }
 exports.Body = Body;
-/** One piece of code for every string in the value. It gives the value as JSON, each string replaced by its output. */
-function compileValue(value) {
+/**
+ * Compiles every string in a value into a single code that outputs the value as JSON.
+ * Each string is replaced by its own output.
+ */
+function compileValue(value, path) {
     const parts = [];
-    const build = planOf(value, parts);
+    const build = planOf(value, parts, path);
     return {
         functions: parts.flatMap((part) => part.functions),
         resolve: (args) => {
@@ -40,18 +58,20 @@ function compileValue(value) {
         },
     };
 }
-/** What builds the value from the outputs of its strings, each compiled into `parts`. */
-function planOf(value, parts) {
+/**
+ * Compiles the strings of a value into `parts` and returns a function that rebuilds the value from their outputs.
+ */
+function planOf(value, parts, path) {
     if (typeof value === "string") {
-        const at = parts.push(forgescript_1.Compiler.compile(value)) - 1;
+        const at = parts.push(forgescript_1.Compiler.compile(value, path)) - 1;
         return (outputs) => (0, value_1.parseValue)(outputs[at]);
     }
     if (Array.isArray(value)) {
-        const items = value.map((item) => planOf(item, parts));
+        const items = value.map((item) => planOf(item, parts, path));
         return (outputs) => items.map((item) => item(outputs));
     }
     if (value !== null && typeof value === "object") {
-        const entries = Object.entries(value).map(([key, item]) => [key, planOf(item, parts)]);
+        const entries = Object.entries(value).map(([key, item]) => [key, planOf(item, parts, path)]);
         return (outputs) => Object.fromEntries(entries.map(([key, item]) => [key, item(outputs)]));
     }
     return () => value;

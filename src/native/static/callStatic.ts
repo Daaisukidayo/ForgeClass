@@ -1,7 +1,6 @@
-import { Arg, ArgType, NativeFunction } from "@tryforge/forgescript"
+import { ArgType, ErrorType, NativeFunction } from "@tryforge/forgescript"
+import { CONSTRUCTOR } from "../../structures"
 import { canReach, unreachable } from "../../functions/access"
-import { optionalRest } from "../../functions/args"
-import { classNamed } from "../../functions/lookup"
 import { runMethod } from "../../functions/run"
 
 export default new NativeFunction({
@@ -11,28 +10,49 @@ export default new NativeFunction({
     unwrap: true,
     brackets: true,
     args: [
-        Arg.requiredString("class", "The class name"),
-        Arg.requiredString("method", "The static method name"),
-        optionalRest("args", "The method args"),
+        {
+            name: "class",
+            description: "The name of the class",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "method",
+            description: "The name of the static method to call",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "args",
+            description: "The args to call the method with",
+            rest: true,
+            type: ArgType.String,
+        },
     ],
     output: ArgType.Unknown,
     async execute(ctx, [name, method, args]) {
         const classes = ctx.client.classes
 
-        const def = classNamed(classes, name)
-        if (!def.ok) return this.customError(def.reason)
+        const def = classes.get(name)
+        if (!def) return this.error(ErrorType.UnknownXName, "class", name)
 
-        const member = classes.staticMethodOf(def.value, method)
-        if (!member) {
+        if (method === CONSTRUCTOR) {
             return this.customError(
-                classes.findMethod(def.value, method)
-                    ? `${def.value.name}.${method} isn't static, call it on an instance with $callMethod.`
-                    : `${def.value.name} has no static method ${method}.`
+                "The constructor can only be called with $new, or with $super in the constructor of a child class"
             )
         }
-        if (!canReach(ctx, member.owner, member.access)) {
-            return this.customError(unreachable(member.owner, method, member.access))
+
+        const member = classes.staticMethodOf(def, method)
+        if (!member) {
+            return this.customError(
+                classes.findMethod(def, method)
+                    ? `Method "${def.name}.${method}" is not static and must be called on an instance with $callMethod`
+                    : `Class "${def.name}" has no static method "${method}"`
+            )
         }
+        if (!canReach(ctx, member)) return this.customError(unreachable(member, method))
 
         const rt = await runMethod(this, ctx, null, member, args)
         if (!rt.success) return rt

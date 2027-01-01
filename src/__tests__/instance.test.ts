@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { beforeEach, describe, it } from "node:test"
+import { setTimeout as sleep } from "node:timers/promises"
 import { bot, failure, json, output } from "./support/harness"
 
 const PLAYER =
@@ -42,17 +43,24 @@ describe("$new", () => {
     })
 
     it("checks the constructor's arguments", async () => {
-        assert.match(await failure("$new[p;Player]"), /Player's constructor takes 1 argument, got 0/)
-        assert.match(await failure("$class[Plain;$field[x]]$new[p;Plain;1]"), /Plain has no constructor/)
+        assert.match(
+            await failure("$new[p;Player]"),
+            /Calling the constructor of class "Player" requires 1 argument, received 0/
+        )
+        assert.match(
+            await failure("$class[Plain;$field[x]]$new[p;Plain;1]"),
+            /Class "Plain" has no constructor and takes no arguments, received 1/
+        )
     })
 
     it("refuses a class that isn't defined", async () => {
-        assert.match(await failure("$new[p;Nope]"), /The class Nope is not defined/)
+        assert.match(await failure("$new[p;Nope]"), /Unknown.*class.*with name.*Nope/)
     })
 
-    it("refuses variable names that lead to the prototype or hide this", async () => {
+    it("refuses variable names that are empty, lead to the prototype or hide this", async () => {
+        assert.match(await failure("$new[;Player;x]"), /Function.*\$new.*is missing argument.*variable/)
         assert.match(await failure("$new[__proto__;Player;x]"), /leads to the prototype/)
-        assert.match(await failure("$new[this;Player;x]"), /"this" is the instance/)
+        assert.match(await failure("$new[this;Player;x]"), /Cannot use "this" as a variable name/)
     })
 })
 
@@ -78,30 +86,33 @@ describe("$callMethod", () => {
     it("checks the number of arguments", async () => {
         assert.match(
             await failure("$new[p;Player;Steve]$callMethod[p;damage]"),
-            /Player\.damage takes 1 argument, got 0/
+            /Calling method "Player\.damage" requires 1 argument, received 0/
         )
         assert.match(
             await failure("$new[p;Player;Steve]$callMethod[p;greet;x]"),
-            /Player\.greet takes 0 arguments, got 1/
+            /Calling method "Player\.greet" requires 0 arguments, received 1/
         )
     })
 
     it("refuses a method the class doesn't have, and the constructor", async () => {
-        assert.match(await failure("$new[p;Player;Steve]$callMethod[p;fly]"), /Player has no method fly/)
-        assert.match(await failure("$new[p;Player;Steve]$callMethod[p;constructor;x]"), /runs from \$new/)
+        assert.match(await failure("$new[p;Player;Steve]$callMethod[p;fly]"), /Class "Player" has no method "fly"/)
+        assert.match(
+            await failure("$new[p;Player;Steve]$callMethod[p;constructor;x]"),
+            /The constructor can only be called with \$new, or with \$super in the constructor of a child class/
+        )
     })
 
     it("refuses a variable without an instance, or whose class is gone", async () => {
-        assert.match(await failure("$callMethod[nope;greet]"), /"nope" does not hold a class instance/)
+        assert.match(await failure("$callMethod[nope;greet]"), /Variable "nope" does not hold a class instance/)
         assert.match(
             await failure("$new[p;Player;Steve]$deleteClass[Player]$callMethod[p;greet]"),
-            /an instance of Player, which is not defined/
+            /Variable "p" holds an instance of unknown class "Player"/
         )
     })
 
     it("hands an error inside the method on", async () => {
         await output("$class[Bad;$method[run;$getField[this;nope]]]")
-        assert.match(await failure("$new[b;Bad]$callMethod[b;run]"), /Bad has no field nope/)
+        assert.match(await failure("$new[b;Bad]$callMethod[b;run]"), /Class "Bad" has no field "nope"/)
     })
 })
 
@@ -124,9 +135,15 @@ describe("fields", () => {
         assert.deepEqual((env.j as { tags: unknown }).tags, ["a", "b"])
     })
 
+    it("keeps quoted text as it is", async () => {
+        for (const text of ['"a" and "b"', '"hello"', '"5"', '"']) {
+            assert.equal(await output(`$new[p;Player;Steve]$setField[p;name;${text}]$getField[p;name]`), text)
+        }
+    })
+
     it("refuses fields the class doesn't declare", async () => {
-        assert.match(await failure("$new[p;Player;Steve]$setField[p;hpp;1]"), /Player has no field hpp/)
-        assert.match(await failure("$new[p;Player;Steve]$getField[p;hpp]"), /Player has no field hpp/)
+        assert.match(await failure("$new[p;Player;Steve]$setField[p;hpp;1]"), /Class "Player" has no field "hpp"/)
+        assert.match(await failure("$new[p;Player;Steve]$getField[p;hpp]"), /Class "Player" has no field "hpp"/)
         assert.equal(await output("$new[p;Player;Steve]$hasField[p;hp]|$hasField[p;hpp]"), "true|false")
     })
 
@@ -140,16 +157,186 @@ describe("fields", () => {
     })
 
     it("won't change __class", async () => {
-        assert.match(await failure("$new[p;Player;Steve]$setField[p;__class;Other]"), /can't be changed/)
+        assert.match(await failure("$new[p;Player;Steve]$setField[p;__class;Other]"), /Cannot change field "__class"/)
     })
 
     it("lists the fields of an instance without its class name", async () => {
         assert.deepEqual(await json("$new[p;Player;Steve]$instanceFields[p]"), { name: "Steve", hp: 100 })
     })
 
+    it("lists a bigint field as a string", async () => {
+        const env = { p: { __class: "Player", name: "Steve", hp: 10n } }
+        assert.deepEqual(await json("$instanceFields[p]", env), { name: "Steve", hp: "10" })
+    })
+
     it("comes back as an instance from its JSON", async () => {
         const saved = await output("$new[p;Player;Steve]$setField[p;hp;70]$env[p]")
         assert.equal(await output(`$jsonLoad[q;${saved}]$callMethod[q;greet] $getField[q;hp]`), "Hi, Steve! 70")
+    })
+
+    it("gives an instance the fields its class got after it was saved", async () => {
+        await output(
+            "$class[Mage;$field[hp;100]$field[base;20]$field[mana;$math[$getField[this;base]*2+$getField[this;hp]]]" +
+                "$method[cast;$setField[this;mana;$math[$getField[this;mana]-10]]$return[$getField[this;mana]]]]"
+        )
+
+        const load = `$jsonLoad[m;{"__class":"Mage","hp":7}]`
+
+        assert.equal(await output(`${load}$callMethod[m;cast]`), "37")
+        assert.deepEqual(await json(`${load}$instanceFields[m]`), { hp: 7, base: 20, mana: 47 })
+    })
+
+    it("runs the defaults of missing fields like $new does", async () => {
+        await output(
+            "$class[E;$field[a;$let[n;2]$getField[this;b]|$setField[this;b;9]$getField[this;b]]$field[b;$get[n]]" +
+                "$field[c;$getField[this;a] $getField[this;b]]]"
+        )
+
+        for (const create of ["$new[e;E]", `$jsonLoad[e;{"__class":"E"}]`]) {
+            assert.deepEqual(await json(`${create}$instanceFields[e]`), { a: "|9", b: 2, c: "|9 2" }, create)
+        }
+    })
+
+    for (const [what, code, reason] of [
+        ["failed", "$getField[none;x]", /Variable "none" does not hold a class instance/],
+        ["threw", "$repeat[x;-1]", /Invalid count value: -1/],
+    ] as const) {
+        it(`runs the default of a missing field again when it ${what}`, async () => {
+            await output(`$class[N;$field[a]$field[b;$setField[this;b;half]${code}]$field[c]]`)
+
+            const env: Record<string, unknown> = { n: { __class: "N", a: 1 } }
+
+            for (let i = 0; i < 2; i++) {
+                assert.match(await failure("$getField[n;b]", env), reason)
+                assert.deepEqual(env.n, { __class: "N", a: 1 })
+            }
+        })
+    }
+
+    for (const [whose, init] of [
+        ["its own", "$async[$wait[5]$setField[l;x;late]]"],
+        ["another instance's", "$getField[o;y]"],
+    ] as const) {
+        it(`lets $async in ${whose} default set a missing field after its default failed`, async () => {
+            await output(
+                `$class[Late;$field[x;${init}$getField[none;x]]]` +
+                    "$class[Other;$field[y;$async[$wait[5]$setField[l;x;late]]]]"
+            )
+
+            const env: Record<string, unknown> = { l: { __class: "Late" }, o: { __class: "Other" } }
+            await failure("$getField[l;x]", env)
+
+            await sleep(40)
+            assert.equal(await output("$getField[l;x]", env), "late")
+        })
+    }
+
+    it("doesn't run the defaults of two instances in a circle", async () => {
+        await output("$class[Left;$field[x;<$getField[r;y]>]]$class[Right;$field[y;($getField[l;x])]]")
+
+        const env = { l: { __class: "Left" }, r: { __class: "Right" } }
+        assert.equal(await output("$getField[l;x] $getField[r;y]", env), "<()> ()")
+    })
+
+    it("gives a missing field its default when it is read again before the default is done", async () => {
+        await output("$class[Slow;$field[x;$wait[20]done]]")
+
+        assert.equal(
+            await output(
+                `$jsonLoad[s;{"__class":"Slow"}]$async[$let[first;$getField[s;x]]]$getField[s;x]$wait[20]|$get[first]`
+            ),
+            "done|done"
+        )
+    })
+
+    it("keeps a missing field out of the default of a second read once the first is done", async () => {
+        await output("$class[Slow;$field[x;$wait[20]$setField[this;x;half]done]]")
+
+        assert.equal(
+            await output(`$jsonLoad[s;{"__class":"Slow"}]$async[$getField[s;x]]$wait[10]$getField[s;x]|$getField[s;x]`),
+            "done|done"
+        )
+    })
+
+    it("keeps what a missing field is set to while its default runs", async () => {
+        await output("$class[Slow;$field[x;$wait[20]$setField[this;x;half]done]]")
+
+        assert.equal(
+            await output(
+                `$jsonLoad[s;{"__class":"Slow"}]$async[$getField[s;x]]$setField[s;x;mine]$wait[40]$getField[s;x]`
+            ),
+            "mine"
+        )
+    })
+})
+
+describe("keys after a field", () => {
+    beforeEach(() =>
+        output(
+            String.raw`$class[Bag;$field[stats;{"best":1,"top":{"day":2}}]$field[items;["bow"\]]$field[note;text]` +
+                "$field[readonly fixed;{}]$field[private secret;{}]$field[#hidden;{}]" +
+                "$method[keep;$setField[this;#hidden;$env[key];$env[value]]$return[$getField[this;#hidden;$env[key]]];key;value]]"
+        )
+    )
+
+    it("read inside it", async () => {
+        assert.equal(await output("$new[b;Bag]$getField[b;stats;best]|$getField[b;stats;top;day]"), "1|2")
+        assert.equal(await output("$new[b;Bag]$getField[b;items;0]|$getField[b;items;length]"), "bow|1")
+        assert.deepEqual(await json("$new[b;Bag]$getField[b;stats;top]"), { day: 2 })
+    })
+
+    it("give nothing when they lead nowhere", async () => {
+        for (const keys of [
+            "stats;worst",
+            "stats;best;x",
+            "items;7",
+            "note;length",
+            "stats;constructor",
+            "stats;__proto__",
+        ]) {
+            assert.equal(await output(`$new[b;Bag]<$getField[b;${keys}]>`), "<>", keys)
+        }
+    })
+
+    it("set what's inside it, and leave the rest", async () => {
+        const env: Record<string, unknown> = {}
+
+        await output(
+            '$new[b;Bag]$setField[b;stats;best;5]$setField[b;stats;top;week;{"a":1}]$setField[b;items;0;axe]',
+            env
+        )
+        await output("$setField[b;items;$getField[b;items;length];sword]", env)
+
+        const { stats, items } = env.b as Record<string, unknown>
+        assert.deepEqual(stats, { best: 5, top: { day: 2, week: { a: 1 } } })
+        assert.deepEqual(items, ["axe", "sword"])
+    })
+
+    it("reach a # field too, and one the instance was saved without", async () => {
+        assert.equal(await output("$new[b;Bag]$callMethod[b;keep;a;1]"), "1")
+        assert.equal(
+            await output(`$jsonLoad[b;{"__class":"Bag"}]$setField[b;stats;best;9]$getField[b;stats]`),
+            '{"best":9,"top":{"day":2}}'
+        )
+    })
+
+    for (const [keys, reason] of [
+        ["note;x;1", /Field "Bag\.note" is not an object or an array/],
+        ["stats;best;x;1", /Field "Bag\.stats\.best" is not an object or an array/],
+        ["stats;gone;x;1", /Field "Bag\.stats\.gone" is not an object or an array/],
+        ["items;2;1", /Key "2" is not a valid index of field "Bag\.items", which has a length of 1/],
+        ["items;length;0", /Key "length" is not a valid index of field "Bag\.items"/],
+        ["stats;__proto__;1", /Could not set a key of field "Bag\.stats": Cannot use "__proto__" as a key because it/],
+        ["fixed;a;1", /Field "Bag\.fixed" is readonly/],
+        ["secret;a;1", /Cannot access private member "Bag\.secret"/],
+    ] as const) {
+        it(`refuse $setField[b;${keys}]`, async () => {
+            assert.match(await failure(`$new[b;Bag]$setField[b;${keys}]`), reason)
+        })
+    }
+
+    it("aren't needed, but the value is", async () => {
+        assert.match(await failure("$new[b;Bag]$setField[b;note]"), /value/)
     })
 })
 
@@ -196,11 +383,14 @@ describe("inheritance", () => {
         assert.match(await failure("$super[speak]"), /only be used inside a method/)
 
         await output("$class[Solo;$method[m;$super[m]]]")
-        assert.match(await failure("$new[s;Solo]$callMethod[s;m]"), /Solo has no parent class/)
+        assert.match(await failure("$new[s;Solo]$callMethod[s;m]"), /Class "Solo" has no parent class/)
     })
 
     it("won't delete a class another one extends", async () => {
-        assert.match(await failure("$deleteClass[Animal]"), /Animal can't be deleted while Dog extends it/)
+        assert.match(
+            await failure("$deleteClass[Animal]"),
+            /Cannot delete class "Animal" because it is extended by "Dog"/
+        )
         assert.equal(await output("$deleteClass[Dog]|$deleteClass[Dog]|$classExists[Dog]"), "true|false|false")
     })
 })
@@ -220,9 +410,12 @@ describe("control flow out of a method", () => {
     it("turns a $break that left the method into an error, instead of breaking the caller's loop", async () => {
         assert.match(
             await failure("$new[s;Shop]$loop[2;$callMethod[s;buy]]"),
-            /\$break is not inside a loop in Shop\.buy/
+            /Cannot use \$break outside of a loop in method "Shop\.buy"/
         )
-        assert.match(await failure("$new[s;Shop]$callMethod[s;skip]"), /\$continue is not inside a loop in Shop\.skip/)
+        assert.match(
+            await failure("$new[s;Shop]$callMethod[s;skip]"),
+            /Cannot use \$continue outside of a loop in method "Shop\.skip"/
+        )
     })
 
     it("leaves a $break to the loop inside the method", async () => {

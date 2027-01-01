@@ -2,7 +2,6 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const forgescript_1 = require("@tryforge/forgescript");
 const access_1 = require("../../functions/access");
-const lookup_1 = require("../../functions/lookup");
 const value_1 = require("../../functions/value");
 exports.default = new forgescript_1.NativeFunction({
     name: "$setStatic",
@@ -11,22 +10,39 @@ exports.default = new forgescript_1.NativeFunction({
     unwrap: true,
     brackets: true,
     args: [
-        forgescript_1.Arg.requiredString("class", "The class name"),
-        forgescript_1.Arg.requiredString("field", "The static field name"),
-        forgescript_1.Arg.requiredString("value", "The new value"),
+        {
+            name: "class",
+            description: "The name of the class",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "field",
+            description: "The name of the static field to set",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "value",
+            description: "The new value of the field",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
     ],
     execute(ctx, [name, field, value]) {
-        const def = (0, lookup_1.classNamed)(ctx.client.classes, name);
-        if (!def.ok)
-            return this.customError(def.reason);
-        const member = ctx.client.classes.staticFieldOf(def.value, field);
+        const def = ctx.client.classes.get(name);
+        if (!def)
+            return this.error(forgescript_1.ErrorType.UnknownXName, "class", name);
+        const member = ctx.client.classes.staticFieldOf(def, field);
         if (!member)
-            return this.customError(`${def.value.name} has no static field ${field}.`);
-        if (!(0, access_1.canReach)(ctx, member.owner, member.access)) {
-            return this.customError((0, access_1.unreachable)(member.owner, field, member.access));
-        }
+            return this.customError(`Class "${def.name}" has no static field "${field}"`);
+        if (!(0, access_1.canReach)(ctx, member))
+            return this.customError((0, access_1.unreachable)(member, field));
         if (member.readonly)
-            return this.customError(`${member.owner.name}.${field} is readonly.`);
+            return this.customError(`Static field "${member.owner.name}.${field}" is readonly`);
         member.owner.statics.set(field, (0, value_1.parseValue)(value));
         return this.success();
     },

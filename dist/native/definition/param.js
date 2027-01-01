@@ -1,26 +1,74 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const forgescript_1 = require("@tryforge/forgescript");
-const __1 = require("../..");
-const scope_1 = require("../../functions/scope");
+const structures_1 = require("../../structures");
 exports.default = new forgescript_1.NativeFunction({
     name: "$param",
     version: "1.0.0",
     description: "Declares a typed param, in the params of $method or $constructor",
-    unwrap: true,
+    unwrap: false,
     brackets: true,
     args: [
-        forgescript_1.Arg.requiredString("name", "The param name"),
-        forgescript_1.Arg.requiredEnum(__1.ParamType, "type", "The param type"),
-        forgescript_1.Arg.optionalBoolean("required", "Whether it must be given, true by default"),
-        forgescript_1.Arg.optionalBoolean("rest", "Whether it takes all the remaining args, false by default"),
+        {
+            name: "name",
+            description: "The name of the param",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "type",
+            description: "The type to convert the arg to, defaults to String",
+            rest: false,
+            type: forgescript_1.ArgType.Enum,
+            enum: structures_1.ParamType,
+        },
+        {
+            name: "required",
+            description: "Whether it must be given, defaults to true unless there is a default value",
+            rest: false,
+            type: forgescript_1.ArgType.Boolean,
+        },
+        {
+            name: "rest",
+            description: "Whether it takes all the remaining args, defaults to false",
+            rest: false,
+            type: forgescript_1.ArgType.Boolean,
+        },
+        {
+            name: "enum",
+            description: "The variable holding the array or object of values an Enum takes",
+            rest: false,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "default",
+            description: "The value to use when it's left out or empty",
+            rest: false,
+            type: forgescript_1.ArgType.String,
+        },
     ],
     output: forgescript_1.ArgType.String,
-    execute(ctx, [name, type, required, rest]) {
-        const params = ctx[scope_1.PARAMS];
+    async execute(ctx) {
+        const params = ctx.paramTypes;
         if (!params)
-            return this.customError("$param can only be used in the params of $method or $constructor.");
-        params.set(name, { type, required: required ?? true, rest: rest ?? false });
+            return this.customError("$param can only be used in the params of $method or $constructor");
+        const init = this.data.fields[5];
+        const { args, return: rt } = await this["resolveMultipleArgs"](ctx, 0, 1, 2, 3, 4);
+        if (!this["isValidReturnType"](rt))
+            return rt;
+        const [name, type, required, rest, variable] = args;
+        const values = variable ? ctx.getEnvironmentKey(variable) : undefined;
+        if (variable && values === undefined)
+            return this.error(forgescript_1.ErrorType.UnknownXName, "variable", variable);
+        params.set(name.trim(), {
+            type: type || type === forgescript_1.ArgType.URL ? type : undefined,
+            // ForgeScript passes "" for an empty arg, which would count as false
+            required: typeof required === "boolean" ? required : undefined,
+            rest: rest ?? undefined,
+            enum: values,
+            default: init && new structures_1.Body(init),
+        });
         return this.success(name);
     },
 });

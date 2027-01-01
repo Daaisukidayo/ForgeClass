@@ -1,1 +1,1 @@
-{"version":3,"file":"setStatic.d.ts","sourceRoot":"","sources":["../../../src/native/static/setStatic.ts"],"names":[],"mappings":"AAAA,OAAO,EAAO,cAAc,EAAE,MAAM,uBAAuB,CAAA;;AAK3D,wBAyBE"}
+{"version":3,"file":"setStatic.d.ts","sourceRoot":"","sources":["../../../src/native/static/setStatic.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,OAAO,EAAa,cAAc,EAAE,MAAM,uBAAuB,CAAA;;;;;;;;;;;;;;;;;;;;AAI1E,wBAyCE"}
