@@ -1,16 +1,15 @@
 import { ArgType, NativeFunction } from "@tryforge/forgescript";
-declare const _default: NativeFunction<[import("@tryforge/forgescript").IArg<ArgType.String, true, false, import("@tryforge/forgescript").EnumLike>, {
-    required: boolean;
+declare const _default: NativeFunction<[{
     name: string;
     description: string;
+    rest: false;
+    required: true;
     type: ArgType.String;
-    enum?: import("@tryforge/forgescript").EnumLike | undefined;
-    pointer?: number;
-    pointerProperty?: string;
-    condition?: boolean;
-    delimiter?: string;
-    check?: ((i: string) => boolean) | undefined;
+}, {
+    name: string;
+    description: string;
     rest: true;
+    type: ArgType.String;
 }], true>;
 export default _default;
 //# sourceMappingURL=super.d.ts.map

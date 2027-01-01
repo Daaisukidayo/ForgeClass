@@ -1,9 +1,8 @@
-import { Arg, ArgType, NativeFunction } from "@tryforge/forgescript"
-import { CONSTRUCTOR } from "../.."
-import { canReach, unreachable } from "../../functions/access"
-import { optionalRest } from "../../functions/args"
-import { FRAME } from "../../functions/scope"
+import { ArgType, NativeFunction } from "@tryforge/forgescript"
+import { CONSTRUCTOR } from "../../structures"
+import { canReach, canWrite, unreachable } from "../../functions/access"
 import { runMethod } from "../../functions/run"
+import { frameOf } from "../../functions/scope"
 
 export default new NativeFunction({
     name: "$super",
@@ -11,33 +10,45 @@ export default new NativeFunction({
     description: "Calls a parent class method",
     unwrap: true,
     brackets: true,
-    args: [Arg.requiredString("method", "The method name"), optionalRest("args", "The method args")],
+    args: [
+        {
+            name: "method",
+            description: "The name of the parent method to call",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "args",
+            description: "The args to call the method with",
+            rest: true,
+            type: ArgType.String,
+        },
+    ],
     output: ArgType.Unknown,
     async execute(ctx, [name, args]) {
-        const frame = ctx[FRAME]
-        if (!frame) return this.customError(`${this.fn.name} can only be used inside a method.`)
+        const frame = frameOf(ctx)
+        if (!frame) return this.customError(`${this.fn.name} can only be used inside a method`)
 
-        const { owner, instance, method: running } = frame
-        if (owner.parent === null) return this.customError(`${owner.name} has no parent class.`)
+        const { owner, instance } = frame
+        if (owner.parent === null) return this.customError(`Class "${owner.name}" has no parent class`)
 
-        // anywhere else, it could set readonly fields again
-        if (name === CONSTRUCTOR && running !== CONSTRUCTOR) {
-            return this.customError(`${this.fn.name}[constructor] can only be used in a constructor.`)
+        // Running the constructor again could change readonly fields
+        if (name === CONSTRUCTOR && !(instance && canWrite(ctx, instance))) {
+            return this.customError(`${this.fn.name}[constructor] can only be used in a constructor`)
         }
 
         const classes = ctx.client.classes
 
         const parent = classes.get(owner.parent)
-        if (!parent) return this.customError(`${owner.name} extends ${owner.parent}, which is not defined.`)
+        if (!parent) return this.customError(`Class "${owner.name}" extends unknown class "${owner.parent}"`)
 
         const method = instance ? classes.findMethod(parent, name) : classes.staticMethodOf(parent, name)
         if (!method) {
-            const missing = name === CONSTRUCTOR ? "constructor" : `${instance ? "" : "static "}method ${name}`
-            return this.customError(`${parent.name} has no ${missing}.`)
+            const missing = name === CONSTRUCTOR ? "constructor" : `${instance ? "" : "static "}method "${name}"`
+            return this.customError(`Class "${parent.name}" has no ${missing}`)
         }
-        if (!canReach(ctx, method.owner, method.access)) {
-            return this.customError(unreachable(method.owner, name, method.access))
-        }
+        if (!canReach(ctx, method)) return this.customError(unreachable(method, name))
 
         const rt = await runMethod(this, ctx, instance, method, args)
         if (!rt.success) return rt

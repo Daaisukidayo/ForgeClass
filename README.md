@@ -1,237 +1,339 @@
-<div align="center">
-
 # ForgeClass
 
-Classes for ForgeScript: fields, methods, constructors, inheritance, private members and typed params.
+A [ForgeScript](https://www.npmjs.com/package/@tryforge/forgescript) extension that adds classes with inheritance, private members and typed parameters, shared by all commands of your bot.
 
 <a href="https://github.com/Daaisukidayo/ForgeClass/"><img src="https://img.shields.io/github/package-json/v/Daaisukidayo/ForgeClass/main?label=forge.class&color=5c16d4" alt="forge.class"></a>
 <a href="https://github.com/tryforge/ForgeScript/"><img src="https://img.shields.io/github/package-json/v/tryforge/ForgeScript/main?label=@tryforge/forgescript&color=5c16d4" alt="@tryforge/forgescript"></a>
 <a href="https://discord.gg/yFW5Ju6JP8"><img src="https://img.shields.io/discord/997899472610795580?logo=discord" alt="Discord"></a>
 
-</div>
+---
+
+## Features
+
+- Declare classes inside commands or load them from files.
+- Extend classes and call parent methods with `$super`.
+- Restrict access with `private`, `protected`, `readonly` and `#` names.
+- Convert and check method arguments with typed parameters.
+- Save instances as JSON and restore them in other commands.
 
 ---
 
 ## Contents
 
 1. [Installation](#installation)
-2. [Quick start](#quick-start)
-3. [Functions](#functions)
-4. [How it works](#how-it-works)
-5. [Modifiers](#modifiers)
-6. [Class files](#class-files)
-7. [Keeping instances](#keeping-instances)
+2. [Setup](#setup)
+3. [Usage](#usage)
+   1. [Instances](#instances)
+   2. [Fields](#fields)
+   3. [Methods](#methods)
+   4. [Typed Parameters](#typed-parameters)
+   5. [Inheritance](#inheritance)
+   6. [Modifiers](#modifiers)
+   7. [Private Names](#private-names)
+   8. [Saving Instances](#saving-instances)
+4. [Class Files](#class-files)
+   1. [Reloading](#reloading)
+5. [Functions](#functions)
+6. [Contributing](#contributing)
+7. [License](#license)
 
-<h3 align="center">Installation</h3><hr>
+---
 
-1. Install the package.
+## Installation
 
-   **From npm** - the stable release:
-   ```bash
-   npm i forge.class
-   ```
+ForgeClass requires **Node.js 22.12** or later and **ForgeScript 2.7.0** or a later 2.x release.
 
-   **From GitHub:**
-   ```bash
-   npm i github:Daaisukidayo/ForgeClass#main
-   ```
-
-   It needs **ForgeScript 1.4.0** and **Node.js 22** or newer.
-
-2. Here's an example of how your main file should look:
-
-   ```js
-   const { ForgeClient } = require("@tryforge/forgescript")
-   const { ForgeClass } = require("forge.class")
-
-   const client = new ForgeClient({
-       ...options, // Change that to the options you currently have
-       extensions: [
-           new ForgeClass(),
-           // Add other extensions you installed here
-       ]
-   })
-
-   client.login("YourToken")
-   ```
-
-<h3 align="center">Quick start</h3><hr>
-
-```
-$class[Player;
-    $field[name]
-    $field[hp;100]
-    $constructor[$setField[this;name;$env[name]];name]
-    $method[damage;
-        $setField[this;hp;$math[$getField[this;hp]-$env[amount]]]
-        $return[$getField[this;hp]]
-    ;amount]
-]
-
-$new[p;Player;Steve]
-$callMethod[p;damage;30]   → 70
-$getField[p;hp]            → 70
-$instanceOf[p;Player]      → true
-```
-
-<h3 align="center">Functions</h3><hr>
-
-### Declaring a class
-
-All but `$class` work only inside its body.
-
-| Function | What it does |
+| Release | Command |
 |---|---|
-| **`$class[name;body]`** | Declares a class. The body outputs nothing. |
-| **`$field[name;default?]`** | Declares a field. The default is code run for every new instance, empty without one. |
-| **`$method[name;code;...params]`** | Declares a method. |
-| **`$constructor[code;...params]`** | Declares the constructor, which `$new` runs. |
-| **`$extends[parent]`** | Sets the parent class. |
-| **`$param[name;type;required?;rest?]`** | Declares a typed param, among the params of `$method` or `$constructor`. |
+| Stable | `npm i forge.class` |
+| Development | `npm i github:Daaisukidayo/ForgeClass#dev` |
 
-### Working with instances
+Development builds may include breaking changes.
 
-| Function | Returns | What it does |
-|---|---|---|
-| **`$new[variable;class;...args]`** | — | Creates an instance in a variable. |
-| **`$callMethod[variable;method;...args]`** | what the method returns | Calls a method. |
-| **`$super[method;...args]`** | what the method returns | Inside a method, calls the parent class's one on the same instance. `$super[constructor;...]` runs the parent's constructor. |
-| **`$getField[variable;field]`** | the value | Reads a field. |
-| **`$setField[variable;field;value]`** | — | Sets a field the class declares. |
-| **`$hasField[variable;field]`** | boolean | Whether the class declares the field. |
-| **`$hasMethod[variable;method]`** | boolean | Whether `$callMethod` can call the method. |
-| **`$instanceFields[variable]`** | JSON object | The fields, without `__class`. |
-| **`$className[variable]`** | string | The class of the instance. |
-| **`$instanceOf[variable;class]`** | boolean | Whether it is of that class or of one extending it. |
-| **`$isInstance[variable]`** | boolean | Whether the variable holds an instance. |
+## Setup
 
-### Static members
+Register ForgeClass in your client's `extensions` array.
 
-| Function | Returns | What it does |
-|---|---|---|
-| **`$getStatic[class;field]`** | the value | Reads a static field. |
-| **`$setStatic[class;field;value]`** | — | Sets a static field. |
-| **`$callStatic[class;method;...args]`** | what the method returns | Calls a static method. |
+```js
+const { ForgeClient } = require("@tryforge/forgescript")
+const { ForgeClass } = require("forge.class")
 
-### Classes
+const client = new ForgeClient({
+    intents: ["Guilds", "GuildMessages", "MessageContent"],
+    events: ["messageCreate"],
+    prefixes: ["!"],
+    extensions: [new ForgeClass()]
+})
 
-| Function | Returns | What it does |
-|---|---|---|
-| **`$classExists[class]`** | boolean | Whether the class is declared. |
-| **`$classFields[class]`** | JSON array | Its fields, inherited ones included. |
-| **`$classMethods[class]`** | JSON array | Its methods, inherited ones included, without the constructor. |
-| **`$classParent[class]`** | string | The class it extends, empty when none. |
-| **`$deleteClass[class]`** | boolean | Deletes the class unless another one extends it. Says whether there was one. |
+client.commands.add({
+    name: "fight",
+    type: "messageCreate",
+    code: `
+        $class[Player;
+            $field[name]
+            $field[hp;100]
+            $constructor[$setField[this;name;$env[name]];name]
+            $method[damage;
+                $setField[this;hp;$math[$getField[this;hp]-$env[amount]]]
+                $return[$getField[this;hp]]
+            ;amount]
+        ]
 
-<h3 align="center">How it works</h3><hr>
+        $new[hero;Player;$username]
+        $getField[hero;name] has $callMethod[hero;damage;30] HP left.
+    `
+})
 
-**Instances** are plain objects in a variable, with the class name in a `__class` field that can't be changed.
-
-**Field values** are stored as numbers, `true`, `false` or JSON when they are one, and as text otherwise. A number that wouldn't read back the same, like a Discord ID or `007`, stays text, so IDs stay exact.
-
-**Methods**
-- The instance is `this`: `$getField[this;hp]`, `$callMethod[this;other]`.
-- Arguments are read with `$env[param]`. A plain param gets the text as it is, a `$param` one is converted the way ForgeScript converts its own functions' arguments:
-  ```
-  $method[give;$return[$env[target;username] gets $arrayJoin[items;, ]];$param[target;User];$param[items;String;false;true]]
-  ```
-  The type is any ForgeScript arg type but `Enum`. An optional param may be left out, and a rest one takes the remaining arguments as an array.
-- A method returns what `$return` gives, or else what it outputs.
-
-**Inheritance**
-- Fields and methods come from every parent up the chain.
-- A field declared again keeps its place, with the child's default.
-- A class without a constructor uses its parent's.
-
-<h3 align="center">Modifiers</h3><hr>
-
-Words before a field or method name:
-
+client.login("YourToken")
 ```
-$class[Account;
-    $field[private balance;0]
-    $field[protected owner]
-    $field[readonly id;$authorID]
-    $field[static count;0]
-    $method[static create;...]
+
+Send `!fight` to get a reply such as `Steve has 70 HP left.`
+
+## Usage
+
+Once `$class` has run, any command can use the class. Running `$class` again with the same name replaces it. To declare classes at startup, use [class files](#class-files).
+
+The following examples use the `Player` class from the [setup example](#setup).
+
+### Instances
+
+`$new` creates an instance in a variable and passes the remaining arguments to the constructor.
+
+```js
+$new[hero;Player;Steve]
+$callMethod[hero;damage;30]     // 70
+$getField[hero;name]            // Steve
+$instanceOf[hero;Player]        // true
+```
+
+An instance is a JSON object. It lasts until the command ends unless you [save it](#saving-instances).
+
+### Fields
+
+A default is code that runs for each new instance. A field without a default starts empty. `$setField` accepts only declared fields.
+
+```js
+$class[Bag;
+    $field[items;[\]]
+    $field[stats;{"opened":0}]
 ]
+
+$new[bag;Bag]
+$setField[bag;stats;opened;1]
+$getField[bag;stats;opened]                                // 1
+$setField[bag;items;$getField[bag;items;length];sword]
+$getField[bag;items]                                       // ["sword"]
 ```
 
-- `private` members are reached only from the methods of their class, `protected` ones from its children too.
-- `readonly` fields are set by their defaults or in the constructor. `$super[constructor]` works only in a constructor.
-- `static` members belong to the class and have no `this`. They live until the bot restarts or the class is declared again.
-- `$classFields`, `$classMethods` and, outside the class, `$instanceFields` list public members only.
+Add keys after the field name to reach a value inside its JSON, as in `$env`. To add an item to an array, use its length as the key.
 
-A `#` before the name makes a member private as in JavaScript instead:
+### Methods
 
+Inside a method, `this` is the instance and `$env` reads the arguments.
+
+```js
+$method[heal;$setField[this;hp;$math[$getField[this;hp]+$env[amount]]];amount]
+$method[rest;$callMethod[this;heal;10]]
 ```
+
+- **Arguments.** Every parameter needs an argument unless it is [optional](#typed-parameters).
+- **Variables.** A method can read the caller's variables. Variables it creates or replaces are not visible to the caller.
+- **Time zone.** A zone set with `$timezone` does not apply inside methods.
+
+### Typed Parameters
+
+Plain parameters receive arguments as text. Use `$param` to convert and check an argument the way ForgeScript does for its own functions.
+
+```js
+$method[give;
+    $return[$env[target;username] gets $arrayJoin[items;, ]]
+;$param[target;User];$param[items;String;false;true]]
+
+$callMethod[hero;give;$authorID;sword;shield]     // Steve gets sword, shield
+```
+
+| Argument | Default | Description |
+|---|---|---|
+| `name` | | Name to read with `$env`. |
+| `type` | `String` | `Instance` or a ForgeScript argument type, such as `Number`, `Boolean`, `Time`, `User` or `Json`. |
+| `required` | `true` | Whether the argument must be given. Required parameters cannot follow optional ones. |
+| `rest` | `false` | Collects the remaining arguments into an array. Only the last parameter can use it. |
+| `enum` | none | Name of the variable that holds the values of an `Enum`. |
+| `default` | none | Code to run when the argument is omitted or empty. Makes the parameter optional. |
+
+For example, `$param[amount;Number;;;;10]` uses 10 when `amount` is omitted or empty.
+
+Use `Enum` to accept only certain values. Put them in a variable before `$class`, as an array (`$arrayLoad`) or an object (`$jsonLoad`). With an object, the caller passes a key and the method receives its value.
+
+```js
+$jsonLoad[sides;{"buy":1,"sell":-1}]
+
+$class[Shop;
+    $method[trade;$return[$env[side]];$param[side;Enum;;;sides;buy]]
+]
+
+$new[shop;Shop]
+$callMethod[shop;trade;sell]     // -1
+$callMethod[shop;trade]          // 1
+$callMethod[shop;trade;hold]     // error
+```
+
+Use `Instance` to pass another instance by its variable name, such as `orc` in this example. The method receives the same object, so changes made by the method remain after the call.
+
+```js
+$method[attack;$callMethod[target;damage;10];$param[target;Instance]]
+
+$callMethod[hero;attack;orc]
+```
+
+### Inheritance
+
+A class that uses `$extends` inherits the fields, methods and constructor of its parent. Declare the parent first.
+
+```js
+$class[Mage;
+    $extends[Player]
+    $field[mana;50]
+    $method[damage;$return[$super[damage;$math[$env[amount]/2]]];amount]
+]
+
+$new[mage;Mage;Merlin]
+$callMethod[mage;damage;30]     // 85
+$instanceOf[mage;Player]        // true
+```
+
+- `$super` calls the parent's version of a method on the same instance.
+- A class with its own constructor does not run the parent's automatically. Call `$super[constructor;...args]` inside the constructor.
+
+### Modifiers
+
+Write modifiers before the name of a field or method.
+
+```js
+$class[Account;
+    $field[static count;0]
+    $field[readonly owner;$authorID]
+    $field[private balance;0]
+    $constructor[$setStatic[Account;count;$math[$getStatic[Account;count]+1]]]
+    $method[deposit;
+        $setField[this;balance;$math[$getField[this;balance]+$env[amount]]]
+        $return[$getField[this;balance]]
+    ;$param[amount;Number]]
+]
+
+$new[account;Account]
+$callMethod[account;deposit;50]     // 50
+$getStatic[Account;count]           // 1
+$getField[account;balance]          // error
+```
+
+| Modifier | Description |
+|---|---|
+| `public` | Accessible everywhere. This is the default. |
+| `protected` | Accessible only from the methods of the class and its children. |
+| `private` | Accessible only from the methods of the class. |
+| `readonly` | The field can be set only by its default or while the constructor runs. |
+| `static` | The member belongs to the class instead of an instance. Static methods have no `this`. |
+
+- Static values last until the bot restarts or the class is declared again. A `$class` inside a command resets them on every run, so use [class files](#class-files) for such classes.
+- A child class shares its parent's static fields unless it declares its own.
+
+> [!WARNING]
+> `private`, `protected` and `readonly` apply only to ForgeClass functions. `$env` can still read these fields and `$jsonSet` can change them. So can `$getField` and `$setField` if the instance is stored in a field of another one, e.g. `$getField[team;member;rank]`. Use a [private name](#private-names) to hide a value.
+
+### Private Names
+
+Start a name with `#` to hide a member from everything except the methods of its own class. Child classes cannot use it.
+
+```js
 $class[Wallet;
     $field[#pin;1234]
     $method[#check;$if[$env[pin]==$getField[this;#pin];true;false];pin]
     $method[unlock;$callMethod[this;#check;$env[pin]];pin]
 ]
 
-$new[w;Wallet]
-$callMethod[w;unlock;1234]   → true
-$getField[w;#pin]            → error
+$new[wallet;Wallet]
+$callMethod[wallet;unlock;1234]     // true
+$getField[wallet;#pin]              // error
 ```
 
-- Only the methods of the class that declares it reach it, on any instance of that class. A child class doesn't, and neither does `$super`.
-- A parent's `#x` and a child's `#x` are different members, and `#x` and `x` can live side by side.
-- It isn't kept on the instance, so `$env`, `$instanceFields`, `$classFields` and `$classMethods` don't show it.
+### Saving Instances
 
-<h3 align="center">Class files</h3><hr>
+`$env[hero]` returns the instance as JSON. Store this text, then restore the instance in another command with `$jsonLoad`.
 
-For classes used everywhere, load them from a folder before the client logs in:
+```js
+$jsonLoad[hero;{"__class":"Player","name":"Steve","hp":70}]
+$callMethod[hero;damage;10]     // 60
+```
+
+The class must be declared before you use the restored instance. Fields added to the class after saving get their defaults on first use.
+
+> [!WARNING]
+> `#` fields are not part of the JSON. Reading one after `$jsonLoad` causes an error until a method of the class sets it again.
+
+## Class Files
+
+Class files declare classes for the whole bot at startup. Load their folder before logging in.
 
 ```js
 client.classes.load("./classes")
 ```
 
-A file exports one class or an array of them:
+A file exports one class or an array of classes. This file declares the `Player` class from the [setup example](#setup).
 
 ```js
 module.exports = {
     name: "Player",
-    extends: "Entity",
-    fields: { hp: 100, name: "", items: [] },
+    fields: { name: "", hp: 100 },
     methods: {
         constructor: {
             params: ["name"],
-            code: `
-                $setField[this;name;$env[name]]
-            `,
+            code: "$setField[this;name;$env[name]]"
         },
         damage: {
             params: [{ name: "amount", type: "Number" }],
             code: `
                 $setField[this;hp;$math[$getField[this;hp]-$env[amount]]]
-            `,
-        },
-        greet: "Hi, $getField[this;name]!",
-    },
+                $return[$getField[this;hp]]
+            `
+        }
+    }
 }
 ```
 
-Or the same object wrapped in `ForgeClassBuilder`:
+| Key | Description |
+|---|---|
+| `name` | Class name. |
+| `extends` | Parent class name. Parents and children can be loaded in any order. |
+| `fields` | Defaults by field name. |
+| `methods` | Code by method name, or an object with `params` and `code`. The `constructor` key declares the constructor. |
 
-```js
-const { ForgeClassBuilder } = require("forge.class")
+- **Modifiers.** Write them in the key, e.g. `"private balance": 0`.
+- **Defaults.** Every string in a default is ForgeScript code, even inside an array or object. For example, `{ best: 0, by: "$authorID" }` runs `$authorID` for each new instance.
+- **Parameters.** An item in `params` is a name or an object with `name`, `type`, `required`, `rest`, `enum` and `default`. The type is a name such as `"Number"` or a `ParamType` value. Here `enum` is the array or object itself, e.g. `["buy", "sell"]`.
+- **Editor hints.** Export `new CustomClass({ ... })` instead of a plain object to get type hints. Import `CustomClass` and `ParamType` from `forge.class`.
+- **Errors.** Syntax errors in a method appear only when it runs.
 
-module.exports = new ForgeClassBuilder({ name: "Player", ... })
-```
+To declare classes without a folder, pass the same objects to `client.classes.add()`.
 
-Every string in a field default is code, even inside an array or object: `stats: { best: 0, by: "$authorID" }`. The rest, like `100`, `[]` or `null`, is kept as it is. Every instance gets its own copy.
+### Reloading
 
-A param is either a name or a `{ name, type, required, rest }` object, with `type` written as `"Number"` or `ParamType.Number`. `client.classes.add()` takes objects and builders alike. When one class can't be used, it throws and none of them is added.
+Use `$reloadClasses` to load the same folders again after editing their files. In JavaScript, call `client.classes.reload()`.
 
-<h3 align="center">Keeping instances</h3><hr>
+- Static fields of the loaded classes return to their defaults.
+- If any class is invalid, the previous classes stay and the error appears in the console.
+- Changes in ES modules require a restart.
 
-An instance lives as long as the command, but it comes back from its own JSON. Save `$env[p]` anywhere and load it in another command:
+## Functions
 
-```
-$jsonLoad[p;the saved JSON]
-$callMethod[p;greet]   → Hi, Steve!
-```
+The [functions guide](guides/functions.md) lists every function with its arguments and return value.
 
-[Private](#modifiers) `#` fields aren't in the JSON.
+---
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) to report a bug or open a pull request.
+
+## License
+
+ForgeClass is licensed under [LGPL-3.0-or-later](LICENSE).

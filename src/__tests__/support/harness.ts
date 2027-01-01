@@ -2,27 +2,35 @@ import assert from "node:assert/strict"
 import { Compiler, Context, ForgeClient, FunctionManager, Interpreter, Logger } from "@tryforge/forgescript"
 import { ForgeClass } from "../.."
 
-/** What a run gave. */
+/**
+ * The result of running code.
+ */
 export interface IRun {
-    /** Null when the code failed. */
+    /** The output of the code, or null if it failed. */
     output: string | null
 
-    /** Every error logged. */
+    /** The errors logged by the code. */
     errors: string[]
 
-    /** The env after the run. */
+    /** The variables after the run. */
     env: Record<string, unknown>
 }
 
 let nativesLoaded = false
 
-/** A client stub with ForgeClass that runs code without Discord. */
+/**
+ * A client stub with ForgeClass that runs code without Discord.
+ */
 export class TestBot {
     public readonly client: ForgeClient
 
-    /** Warnings logged while loading, apart from function overrides. */
+    /** The warnings logged while loading, except those about function overrides. */
     public readonly warnings: string[] = []
 
+    /**
+     * Creates a new test bot. Only the first one loads the functions of ForgeScript because all bots share them.
+     * @param ext The extension to test.
+     */
     public constructor(public readonly ext = new ForgeClass()) {
         this.client = {
             options: { extensions: [ext] },
@@ -49,7 +57,11 @@ export class TestBot {
         }
     }
 
-    /** Runs code and collects the errors it logs. */
+    /**
+     * Runs code and collects the errors it logs.
+     * @param code The code to run.
+     * @param env The variables to run the code with.
+     */
     public async run(code: string, env: Record<string, unknown> = {}): Promise<IRun> {
         const errors: string[] = []
         const error = Logger.error
@@ -76,10 +88,17 @@ export class TestBot {
     }
 }
 
-/** The bot the tests share. */
+/**
+ * The bot shared by all tests.
+ */
 export const bot = new TestBot()
 
-/** Runs code that must succeed. Returns its output. */
+/**
+ * Runs code that must succeed.
+ * @param code The code to run.
+ * @param env The variables to run the code with.
+ * @returns The output of the code.
+ */
 export async function output(code: string, env?: Record<string, unknown>) {
     const run = await bot.run(code, env)
     assert.deepEqual(run.errors, [], `${code} failed`)
@@ -87,7 +106,12 @@ export async function output(code: string, env?: Record<string, unknown>) {
     return run.output
 }
 
-/** Runs code that must fail with exactly one error. Returns its message. */
+/**
+ * Runs code that must fail with exactly one error.
+ * @param code The code to run.
+ * @param env The variables to run the code with.
+ * @returns The message of the error.
+ */
 export async function failure(code: string, env?: Record<string, unknown>) {
     const run = await bot.run(code, env)
     assert.equal(run.errors.length, 1, `${code} was expected to fail`)
@@ -96,7 +120,11 @@ export async function failure(code: string, env?: Record<string, unknown>) {
     return run.errors[0]
 }
 
-/** Runs code that must succeed and parses its output as JSON. */
+/**
+ * Runs code that must succeed and parses its output as JSON.
+ * @param code The code to run.
+ * @param env The variables to run the code with.
+ */
 export async function json(code: string, env?: Record<string, unknown>) {
     return JSON.parse((await output(code, env)) ?? "null")
 }

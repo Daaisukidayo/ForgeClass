@@ -1,16 +1,31 @@
 import { IExtendedCompiledFunctionField } from "@tryforge/forgescript";
 import type { FieldDefault } from "../types";
-/** Compiled ForgeScript code. */
+/**
+ * The compiled code of a method, field default or param default.
+ */
 export type Code = Pick<IExtendedCompiledFunctionField, "resolve" | "functions">;
-/** The code of a field default or method, compiled on first use. */
+/**
+ * The code of a method, field default or param default, compiled on first use.
+ */
 export declare class Body {
     private readonly source;
+    private readonly path?;
     private compiled?;
-    /** @param source Compiled code, text from a class file, or what compiles it. */
-    constructor(source: Code | string | (() => Code));
-    /** A field default from a class file. Its strings are code wherever they are, the rest is kept as it is. */
-    static of(value: FieldDefault): Body;
-    /** The compiled code. Throws when the text doesn't compile. */
+    /**
+     * Creates a new body.
+     * @param source The compiled code, the text to compile or a function that compiles it.
+     * @param path The path of the class file for compile errors.
+     */
+    constructor(source: Code | string | (() => Code), path?: string | undefined);
+    /**
+     * Creates the body of a default from a class file. Every string in it is code. Other values are kept as is.
+     * @param value The default to create the body from.
+     * @param path The path of the class file for compile errors.
+     */
+    static of(value: FieldDefault, path?: string): Body;
+    /**
+     * Returns the compiled code. Throws if the text cannot be compiled.
+     */
     get code(): Code;
 }
 //# sourceMappingURL=Body.d.ts.map

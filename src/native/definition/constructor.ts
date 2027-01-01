@@ -1,7 +1,6 @@
-import { Arg, IExtendedCompiledFunctionField, NativeFunction } from "@tryforge/forgescript"
-import { Body, CONSTRUCTOR } from "../.."
-import { optionalRest } from "../../functions/args"
-import { BUILDER, ParamTypes, PARAMS } from "../../functions/scope"
+import { ArgType, IExtendedCompiledFunctionField, NativeFunction } from "@tryforge/forgescript"
+import { Body, CONSTRUCTOR } from "../../structures"
+import { ParamTypes } from "../../functions/scope"
 
 export default new NativeFunction({
     name: "$constructor",
@@ -9,28 +8,42 @@ export default new NativeFunction({
     description: "Declares the class constructor",
     unwrap: false,
     brackets: true,
-    args: [Arg.requiredString("code", "The constructor code"), optionalRest("params", "The constructor params")],
+    args: [
+        {
+            name: "code",
+            description: "The code to run when an instance is created",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "params",
+            description: "The params of the constructor, names or $param",
+            rest: true,
+            type: ArgType.String,
+        },
+    ],
     async execute(ctx) {
-        const def = ctx[BUILDER]
-        if (!def) return this.customError("$constructor can only be used inside $class.")
+        const def = ctx.class
+        if (!def) return this.customError("$constructor can only be used inside $class")
 
         const code = this.data.fields![0] as IExtendedCompiledFunctionField
 
         const types: ParamTypes = new Map()
         let resolved
 
-        ctx[PARAMS] = types
+        ctx.paramTypes = types
         try {
             resolved = await this["resolveMultipleArgs"](ctx, 1)
         } finally {
-            ctx[PARAMS] = undefined
+            ctx.paramTypes = undefined
         }
 
         const { args, return: rt } = resolved
         if (!this["isValidReturnType"](rt)) return rt
         const [params] = args as [string[]]
 
-        const typed = params.map((param) => ({ name: param, ...types.get(param) }))
+        const typed = params.map((param) => ({ name: param, ...types.get(param.trim()) }))
         const added = def.addMethod(CONSTRUCTOR, typed, new Body(code))
         if (!added.ok) return this.customError(added.reason)
 

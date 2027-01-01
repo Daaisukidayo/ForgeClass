@@ -1,5 +1,6 @@
 export * from "./Body"
 export * from "./ClassDefinition"
-export * from "./ForgeClassBuilder"
+export * from "./CustomClass"
+export * from "./ForgeClass"
 export * from "./Instance"
 export * from "./ParamType"

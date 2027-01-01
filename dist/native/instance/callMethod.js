@@ -1,9 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const forgescript_1 = require("@tryforge/forgescript");
-const __1 = require("../..");
+const structures_1 = require("../../structures");
 const access_1 = require("../../functions/access");
-const args_1 = require("../../functions/args");
 const hidden_1 = require("../../functions/hidden");
 const lookup_1 = require("../../functions/lookup");
 const run_1 = require("../../functions/run");
@@ -14,9 +13,26 @@ exports.default = new forgescript_1.NativeFunction({
     unwrap: true,
     brackets: true,
     args: [
-        forgescript_1.Arg.requiredString("variable", "The instance variable"),
-        forgescript_1.Arg.requiredString("method", "The method name"),
-        (0, args_1.optionalRest)("args", "The method args"),
+        {
+            name: "variable",
+            description: "The variable holding the instance",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "method",
+            description: "The name of the method to call",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "args",
+            description: "The args to call the method with",
+            rest: true,
+            type: forgescript_1.ArgType.String,
+        },
     ],
     output: forgescript_1.ArgType.Unknown,
     async execute(ctx, [variable, name, args]) {
@@ -25,11 +41,11 @@ exports.default = new forgescript_1.NativeFunction({
         if (!found.ok)
             return this.customError(found.reason);
         const { instance, def } = found.value;
-        if (name === __1.CONSTRUCTOR) {
-            return this.customError("The constructor runs from $new, or from a child's constructor through $super.");
+        if (name === structures_1.CONSTRUCTOR) {
+            return this.customError("The constructor can only be called with $new, or with $super in the constructor of a child class");
         }
         let method;
-        if ((0, __1.isHidden)(name)) {
+        if ((0, structures_1.isHidden)(name)) {
             const found = (0, hidden_1.hiddenMethod)(ctx, def, name);
             if (!found.ok)
                 return this.customError(found.reason);
@@ -39,12 +55,11 @@ exports.default = new forgescript_1.NativeFunction({
             method = classes.findMethod(def, name);
             if (!method) {
                 return this.customError(classes.staticMethodOf(def, name)
-                    ? `${def.name}.${name} is static, call it with $callStatic.`
-                    : `${def.name} has no method ${name}.`);
+                    ? `Method "${def.name}.${name}" is static and must be called with $callStatic`
+                    : `Class "${def.name}" has no method "${name}"`);
             }
-            if (!(0, access_1.canReach)(ctx, method.owner, method.access)) {
-                return this.customError((0, access_1.unreachable)(method.owner, name, method.access));
-            }
+            if (!(0, access_1.canReach)(ctx, method))
+                return this.customError((0, access_1.unreachable)(method, name));
         }
         const rt = await (0, run_1.runMethod)(this, ctx, instance, method, args);
         if (!rt.success)

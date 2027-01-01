@@ -1,7 +1,6 @@
-import { Arg, IExtendedCompiledFunctionField, NativeFunction } from "@tryforge/forgescript"
-import { Body, CONSTRUCTOR } from "../.."
-import { optionalRest } from "../../functions/args"
-import { BUILDER, ParamTypes, PARAMS } from "../../functions/scope"
+import { ArgType, ErrorType, IExtendedCompiledFunctionField, NativeFunction } from "@tryforge/forgescript"
+import { Body, CONSTRUCTOR } from "../../structures"
+import { ParamTypes } from "../../functions/scope"
 
 export default new NativeFunction({
     name: "$method",
@@ -10,33 +9,52 @@ export default new NativeFunction({
     unwrap: false,
     brackets: true,
     args: [
-        Arg.requiredString("name", "The method name"),
-        Arg.requiredString("code", "The method code"),
-        optionalRest("params", "The method params"),
+        {
+            name: "name",
+            description: "The name of the method, after its modifiers",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "code",
+            description: "The code to run when the method is called",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "params",
+            description: "The params of the method, names or $param",
+            rest: true,
+            type: ArgType.String,
+        },
     ],
     async execute(ctx) {
-        const def = ctx[BUILDER]
-        if (!def) return this.customError("$method can only be used inside $class.")
+        const def = ctx.class
+        if (!def) return this.customError("$method can only be used inside $class")
 
-        const code = this.data.fields![1] as IExtendedCompiledFunctionField
+        const code = this.data.fields![1] as IExtendedCompiledFunctionField | undefined
 
         const types: ParamTypes = new Map()
         let resolved
 
-        ctx[PARAMS] = types
+        ctx.paramTypes = types
         try {
             resolved = await this["resolveMultipleArgs"](ctx, 0, 2)
         } finally {
-            ctx[PARAMS] = undefined
+            ctx.paramTypes = undefined
         }
 
         const { args, return: rt } = resolved
         if (!this["isValidReturnType"](rt)) return rt
         const [name, params] = args as [string, string[]]
 
-        if (name === CONSTRUCTOR) return this.customError("The constructor is declared with $constructor.")
+        if (!name.trim()) return this.error(ErrorType.MissingArg, this.data.name, "name")
+        if (!code) return this.error(ErrorType.MissingArg, this.data.name, "code")
+        if (name === CONSTRUCTOR) return this.customError("The constructor can only be declared with $constructor")
 
-        const typed = params.map((param) => ({ name: param, ...types.get(param) }))
+        const typed = params.map((param) => ({ name: param, ...types.get(param.trim()) }))
         const added = def.addMethod(name, typed, new Body(code))
         if (!added.ok) return this.customError(added.reason)
 

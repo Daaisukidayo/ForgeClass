@@ -2,8 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ParamType = void 0;
 const forgescript_1 = require("@tryforge/forgescript");
-/** The types a param can have: ForgeScript's arg types without Enum, which has no values to pick from. */
-exports.ParamType = Object.fromEntries(
-// the value check drops Enum's reverse mapping, from its number to its name
-Object.entries(forgescript_1.ArgType).filter(([key, value]) => key !== "Enum" && value !== "Enum"));
+/**
+ * The types supported by params: the arg types of ForgeScript and `Instance`.
+ */
+exports.ParamType = { ...forgescript_1.ArgType, Instance: "Instance" };
 //# sourceMappingURL=ParamType.js.map

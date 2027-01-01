@@ -1,13 +1,28 @@
-import { Arg, ArgType, NativeFunction } from "@tryforge/forgescript"
-import { CLASS_KEY, isInstance } from "../.."
+import { ArgType, NativeFunction } from "@tryforge/forgescript"
+import { CLASS_KEY, isInstance } from "../../structures"
 
 export default new NativeFunction({
     name: "$instanceOf",
     version: "1.0.0",
-    description: "Checks whether a variable holds an instance of a class, returns bool",
+    description: "Checks whether a variable holds an instance of a class",
     unwrap: true,
     brackets: true,
-    args: [Arg.requiredString("variable", "The variable to check"), Arg.requiredString("class", "The class name")],
+    args: [
+        {
+            name: "variable",
+            description: "The variable to check",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+        {
+            name: "class",
+            description: "The name of the class to check for",
+            rest: false,
+            required: true,
+            type: ArgType.String,
+        },
+    ],
     output: ArgType.Boolean,
     execute(ctx, [variable, name]) {
         const value = ctx.getEnvironmentKey(variable)

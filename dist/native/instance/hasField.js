@@ -1,17 +1,32 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 const forgescript_1 = require("@tryforge/forgescript");
-const __1 = require("../..");
+const structures_1 = require("../../structures");
 const access_1 = require("../../functions/access");
 const hidden_1 = require("../../functions/hidden");
 const lookup_1 = require("../../functions/lookup");
 exports.default = new forgescript_1.NativeFunction({
     name: "$hasField",
     version: "1.0.0",
-    description: "Checks whether an instance has a field, returns bool",
+    description: "Checks whether an instance has a field",
     unwrap: true,
     brackets: true,
-    args: [forgescript_1.Arg.requiredString("variable", "The instance variable"), forgescript_1.Arg.requiredString("field", "The field name")],
+    args: [
+        {
+            name: "variable",
+            description: "The variable holding the instance",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+        {
+            name: "field",
+            description: "The name of the field to check",
+            rest: false,
+            required: true,
+            type: forgescript_1.ArgType.String,
+        },
+    ],
     output: forgescript_1.ArgType.Boolean,
     execute(ctx, [variable, field]) {
         const classes = ctx.client.classes;
@@ -19,12 +34,10 @@ exports.default = new forgescript_1.NativeFunction({
         if (!found.ok)
             return this.customError(found.reason);
         const { def } = found.value;
-        if ((0, __1.isHidden)(field)) {
-            const has = (0, hidden_1.hasHiddenField)(ctx, def, field);
-            return has.ok ? this.success(has.value) : this.customError(has.reason);
-        }
+        if ((0, structures_1.isHidden)(field))
+            return this.success((0, hidden_1.hasHiddenField)(ctx, def, field));
         const member = classes.fieldOf(def, field);
-        return this.success(member !== null && (0, access_1.canReach)(ctx, member.owner, member.access));
+        return this.success(member !== null && (0, access_1.canReach)(ctx, member));
     },
 });
 //# sourceMappingURL=hasField.js.map

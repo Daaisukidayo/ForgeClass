@@ -1,11 +1,12 @@
 import { ForgeClient, LogPriority } from "@tryforge/forgescript"
 import { Events } from "discord.js"
+import { existsSync } from "node:fs"
 import { ForgeClass } from "../.."
 import { runSmoke } from "./smoke"
 
-process.loadEnvFile()
+if (existsSync(".env")) process.loadEnvFile()
 
-const smoke = process.argv.includes("smoke")
+const smoke = process.env.SMOKE === "1"
 
 const client = new ForgeClient({
     logLevel: LogPriority.High,
@@ -37,17 +38,18 @@ client.commands.add({
     code: `$logger[Info;Ready on client $username[$botID]]`,
 })
 
-client.commands.add({
-    name: "eval",
-    aliases: ["e"],
-    type: Events.MessageCreate,
-    code: `
+if (smoke) client.once(Events.ClientReady, () => void runSmoke(client))
+else {
+    client.commands.add({
+        name: "eval",
+        aliases: ["e"],
+        type: Events.MessageCreate,
+        code: `
     $onlyIf[$authorID==$botOwnerID]
     $let[text;$eval[$message;false]]
     $if[$charCount[$get[text]]>1950;$attachment[$get[text];result.json;true];$codeBlock[$get[text];JSON]]
     `,
-})
-
-if (smoke) client.once(Events.ClientReady, () => void runSmoke(client))
+    })
+}
 
 client.login()

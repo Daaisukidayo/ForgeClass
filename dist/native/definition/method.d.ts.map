@@ -1,1 +1,1 @@
-{"version":3,"file":"method.d.ts","sourceRoot":"","sources":["../../../src/native/definition/method.ts"],"names":[],"mappings":"AAAA,OAAO,EAAuC,cAAc,EAAE,MAAM,uBAAuB,CAAA;;;;;;;;;;;;;;AAK3F,wBAuCE"}
+{"version":3,"file":"method.d.ts","sourceRoot":"","sources":["../../../src/native/definition/method.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,OAAO,EAA6C,cAAc,EAAE,MAAM,uBAAuB,CAAA;;;;;;;;;;;;;;;;;;;AAI1G,wBA0DE"}

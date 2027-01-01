@@ -1,0 +1,272 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>functions | forge.class</title><link rel="icon" href="https://github.com/Daaisukidayo.png"/><meta name="description" content="Documentation for forge.class"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="../index.html" class="title">forge.class</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<ul class="tsd-breadcrumb" aria-label="Breadcrumb">
+<li><a href="" aria-current="page">functions</a></li></ul></div>
+<div class="tsd-panel tsd-typography"><h1 id="functions" class="tsd-anchor-link">Functions<a href="#functions" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p>For examples, see <a href="../#usage">Usage</a> in the README.</p>
+<p>Optional arguments are marked with <code>?</code>. Arguments that start with <code>...</code> accept any number of values.</p>
+<ol>
+<li><a href="#declaring-classes">Declaring Classes</a></li>
+<li><a href="#using-instances">Using Instances</a></li>
+<li><a href="#static-members">Static Members</a></li>
+<li><a href="#inspecting-classes">Inspecting Classes</a></li>
+</ol>
+<h2 id="declaring-classes" class="tsd-anchor-link">Declaring Classes<a href="#declaring-classes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Except for <code>$class</code>, these functions work only inside a class body.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$class[name;body]</code></td>
+<td>Declares or replaces a class.</td>
+</tr>
+<tr>
+<td><code>$extends[parent]</code></td>
+<td>Sets the parent class.</td>
+</tr>
+<tr>
+<td><code>$field[name;default?]</code></td>
+<td>Declares a field.</td>
+</tr>
+<tr>
+<td><code>$constructor[code;...params]</code></td>
+<td>Declares the code that <code>$new</code> runs.</td>
+</tr>
+<tr>
+<td><code>$method[name;code;...params]</code></td>
+<td>Declares a method.</td>
+</tr>
+<tr>
+<td><code>$param[name;type?;required?;rest?;enum?;default?]</code></td>
+<td>Declares a <a href="../#typed-parameters">typed parameter</a> of a method or constructor.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="using-instances" class="tsd-anchor-link">Using Instances<a href="#using-instances" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Returns</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$new[variable;class;...args]</code></td>
+<td>Nothing</td>
+<td>Creates an instance in a variable.</td>
+</tr>
+<tr>
+<td><code>$callMethod[variable;method;...args]</code></td>
+<td>Method result</td>
+<td>Calls a method.</td>
+</tr>
+<tr>
+<td><code>$super[method;...args]</code></td>
+<td>Method result</td>
+<td>Calls the parent's version of a method. Works only inside a method or constructor.</td>
+</tr>
+<tr>
+<td><code>$getField[variable;field;...keys]</code></td>
+<td>Value</td>
+<td>Reads a field or a value inside it.</td>
+</tr>
+<tr>
+<td><code>$setField[variable;field;...keys;value]</code></td>
+<td>Nothing</td>
+<td>Changes a field or a value inside it.</td>
+</tr>
+<tr>
+<td><code>$hasField[variable;field]</code></td>
+<td>Boolean</td>
+<td>Checks whether <code>$getField</code> can read the field.</td>
+</tr>
+<tr>
+<td><code>$hasMethod[variable;method]</code></td>
+<td>Boolean</td>
+<td>Checks whether <code>$callMethod</code> can call the method.</td>
+</tr>
+<tr>
+<td><code>$instanceFields[variable]</code></td>
+<td>JSON object</td>
+<td>Returns the fields without <code>__class</code>. Outside the class, returns only public fields.</td>
+</tr>
+<tr>
+<td><code>$className[variable]</code></td>
+<td>String</td>
+<td>Returns the class name.</td>
+</tr>
+<tr>
+<td><code>$instanceOf[variable;class]</code></td>
+<td>Boolean</td>
+<td>Checks whether the variable holds an instance of the class or its children.</td>
+</tr>
+<tr>
+<td><code>$isInstance[variable]</code></td>
+<td>Boolean</td>
+<td>Checks whether the variable holds an instance of any class.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="static-members" class="tsd-anchor-link">Static Members<a href="#static-members" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Returns</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$getStatic[class;field]</code></td>
+<td>Value</td>
+<td>Reads a static field.</td>
+</tr>
+<tr>
+<td><code>$setStatic[class;field;value]</code></td>
+<td>Nothing</td>
+<td>Changes a static field.</td>
+</tr>
+<tr>
+<td><code>$callStatic[class;method;...args]</code></td>
+<td>Method result</td>
+<td>Calls a static method.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="inspecting-classes" class="tsd-anchor-link">Inspecting Classes<a href="#inspecting-classes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Returns</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>$classExists[class]</code></td>
+<td>Boolean</td>
+<td>Checks whether the class is declared.</td>
+</tr>
+<tr>
+<td><code>$classInfo[class;property?]</code></td>
+<td>Value or JSON</td>
+<td>Returns a <a href="#class-properties">property</a> of the class, or a JSON object with all of them.</td>
+</tr>
+<tr>
+<td><code>$classParent[class]</code></td>
+<td>String</td>
+<td>Returns the parent class name, or nothing if there is no parent.</td>
+</tr>
+<tr>
+<td><code>$classFields[class]</code></td>
+<td>JSON array</td>
+<td>Lists public non-static fields, including inherited ones.</td>
+</tr>
+<tr>
+<td><code>$classMethods[class]</code></td>
+<td>JSON array</td>
+<td>Lists public non-static methods, including inherited ones.</td>
+</tr>
+<tr>
+<td><code>$deleteClass[class]</code></td>
+<td>Boolean</td>
+<td>Deletes the class and returns whether it existed. A class with children cannot be deleted.</td>
+</tr>
+<tr>
+<td><code>$reloadClasses</code></td>
+<td>Nothing</td>
+<td>Loads the <a href="../#reloading">class files</a> again.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="class-properties" class="tsd-anchor-link">Class Properties<a href="#class-properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Returns</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>name</code></td>
+<td>String</td>
+<td>The class name.</td>
+</tr>
+<tr>
+<td><code>parent</code></td>
+<td>String</td>
+<td>The parent class name, or nothing if there is no parent.</td>
+</tr>
+<tr>
+<td><code>children</code></td>
+<td>JSON array</td>
+<td>The classes that extend it directly.</td>
+</tr>
+<tr>
+<td><code>fields</code></td>
+<td>JSON array</td>
+<td>Public fields, as in <code>$classFields</code>.</td>
+</tr>
+<tr>
+<td><code>methods</code></td>
+<td>JSON array</td>
+<td>Public methods, as in <code>$classMethods</code>.</td>
+</tr>
+<tr>
+<td><code>staticFields</code></td>
+<td>JSON array</td>
+<td>Public static fields, including inherited ones.</td>
+</tr>
+<tr>
+<td><code>staticMethods</code></td>
+<td>JSON array</td>
+<td>Public static methods, including inherited ones.</td>
+</tr>
+</tbody>
+</table>
+</div></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details"><a href="#functions"><span>Functions</span></a>
+<ul>
+<li><a href="#declaring-classes"><span>Declaring <wbr/>Classes</span></a></li>
+<li><a href="#using-instances"><span>Using <wbr/>Instances</span></a></li>
+<li><a href="#static-members"><span>Static <wbr/>Members</span></a></li>
+<li><a href="#inspecting-classes"><span>Inspecting <wbr/>Classes</span></a></li>
+<li>
+<ul>
+<li><a href="#class-properties"><span>Class <wbr/>Properties</span></a></li></ul></li></ul></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="../modules.html">forge.class</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer></footer>
+<div class="overlay"></div></body></html>

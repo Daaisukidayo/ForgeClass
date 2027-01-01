@@ -1,1 +1,1 @@
-{"version":3,"file":"constructor.d.ts","sourceRoot":"","sources":["../../../src/native/definition/constructor.ts"],"names":[],"mappings":"AAAA,OAAO,EAAuC,cAAc,EAAE,MAAM,uBAAuB,CAAA;;;;;;;;;;;;;;AAK3F,wBAiCE"}
+{"version":3,"file":"constructor.d.ts","sourceRoot":"","sources":["../../../src/native/definition/constructor.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,OAAO,EAAkC,cAAc,EAAE,MAAM,uBAAuB,CAAA;;;;;;;;;;;;;AAI/F,wBA+CE"}
